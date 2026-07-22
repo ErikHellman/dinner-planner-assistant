@@ -184,6 +184,15 @@ describe('PlanStore', () => {
 		);
 	});
 
+	it('recovers after a failed mutation — the queue is not poisoned', async () => {
+		await store.save(createWeeklyPlan(LIST, '2026-W29'));
+
+		await expect(store.setRecipeCooked('2026-W29', 99, true)).rejects.toThrow(PlanRecipeIndexError);
+
+		const updated = await store.setStatus('2026-W29', 'ordered');
+		expect(updated.status).toBe('ordered');
+	});
+
 	it('reads a plan written before cooked flags existed as all-uncooked', async () => {
 		const plan = createWeeklyPlan(LIST, '2026-W29');
 		const legacy = { ...plan, recipes: [{ recipeId: 100575, name: 'Grillad fläskkotlett' }] };

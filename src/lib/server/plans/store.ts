@@ -133,7 +133,10 @@ export class PlanStore {
 		};
 	}
 
-	/** Persist the plan (atomic write), stamping updatedAt. */
+	/** Persist the plan (atomic write), stamping updatedAt. Writes directly and
+	 * is NOT queued behind #update's chain — callers wanting serialization
+	 * against other mutations must go through setStatus/setRecipeCooked/
+	 * setWillysSnapshot instead of calling save() directly. */
 	async save(plan: WeeklyPlan): Promise<{ plan: WeeklyPlan; filePath: string }> {
 		assertValidWeekId(plan.weekId);
 		if (!Number.isInteger(plan.servings) || plan.servings < 1) {
@@ -162,8 +165,10 @@ export class PlanStore {
 
 	/** Serializes read-modify-write cycles. Two rapid "Klar" taps on different
 	 * cards issue overlapping PATCHes, and interleaving their load-modify-save
-	 * would silently drop whichever loaded first. Scoped to this instance — the
-	 * UI's writes all flow through the one store in the [week] route module. */
+	 * would silently drop whichever loaded first. Scoped to this instance — it
+	 * serializes the UI's writes (one store in the [week] route module) but not
+	 * against the agent session's separate instance, a pre-existing and
+	 * accepted race. */
 	#writes: Promise<unknown> = Promise.resolve();
 
 	/** Queue a load-modify-save cycle behind any in-flight one. A failed write
