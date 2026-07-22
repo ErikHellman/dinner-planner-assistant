@@ -1,4 +1,5 @@
 import { ApiError, apiFetch, messageFor } from '$lib/api/client';
+import { SvelteSet } from 'svelte/reactivity';
 import { addWeeks, currentWeekId } from './week';
 import type { PlanRecipeView, PlanStatus, WeeklyPlan } from './types';
 
@@ -18,6 +19,10 @@ export class PlanViewStore {
 	status = $state<'idle' | 'loading'>('idle');
 	/** A status write is in flight; keeps the toggle from firing twice. */
 	saving = $state(false);
+	/** Plan-entry indices with a "Klar" write in flight, so only the tapped
+	 * card's toggle disables (a global flag would silently ignore a quick
+	 * second tap on another card). */
+	cookedPending = new SvelteSet<number>();
 	error = $state<string | null>(null);
 	#requestSeq = 0;
 
@@ -70,6 +75,36 @@ export class PlanViewStore {
 			this.error = messageFor(err);
 		} finally {
 			this.saving = false;
+		}
+	}
+
+	/** Mark one recipe entry cooked/uncooked. Applies only that entry from the
+	 * response — two overlapping toggles return two full documents, and the
+	 * slower response is stale for the other entry. */
+	async setRecipeCooked(index: number, cooked: boolean): Promise<void> {
+		const week = this.selectedWeek;
+		if (!this.plan || this.cookedPending.has(index)) return;
+		this.cookedPending.add(index);
+		this.error = null;
+		try {
+			const { plan } = await apiFetch<{ plan: WeeklyPlan }>(`/api/plans/${week}`, {
+				method: 'PATCH',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ recipeIndex: index, cooked })
+			});
+			// Drop the result if the user switched week while the write was in flight.
+			if (week !== this.selectedWeek || !this.plan) return;
+			const entry = plan.recipes[index];
+			if (!entry) return;
+			this.plan = {
+				...this.plan,
+				recipes: this.plan.recipes.map((r, i) => (i === index ? { ...r, cooked: entry.cooked } : r))
+			};
+			this.recipes = this.recipes.map((r, i) => (i === index ? { ...r, cooked: entry.cooked } : r));
+		} catch (err) {
+			this.error = messageFor(err);
+		} finally {
+			this.cookedPending.delete(index);
 		}
 	}
 
