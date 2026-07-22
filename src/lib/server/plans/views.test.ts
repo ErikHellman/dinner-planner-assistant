@@ -26,7 +26,10 @@ function stubStore(): RecipeStore {
 
 describe('buildPlanRecipeViews', () => {
 	it('joins existing recipes with display fields and image URLs', async () => {
-		const views = await buildPlanRecipeViews([{ recipeId: 1, name: 'Gammalt namn' }], stubStore());
+		const views = await buildPlanRecipeViews(
+			[{ recipeId: 1, name: 'Gammalt namn', cooked: true }],
+			stubStore()
+		);
 
 		expect(views).toHaveLength(1);
 		expect(views[0]).toMatchObject({
@@ -34,20 +37,22 @@ describe('buildPlanRecipeViews', () => {
 			exists: true,
 			name: 'Varmrökt lax med dillsås', // fresh name from the database
 			headline: 'Varmrökt lax',
-			energyKcalPerServing: 500
+			energyKcalPerServing: 500,
+			cooked: true
 		});
 		expect(views[0].imageSmall).toContain('/api/recipes/1/image?size=small');
 	});
 
 	it('falls back to the plan name for recipes removed from the database', async () => {
 		const views = await buildPlanRecipeViews(
-			[{ recipeId: 999, name: 'Försvunnen gryta' }],
+			[{ recipeId: 999, name: 'Försvunnen gryta', cooked: true }],
 			stubStore()
 		);
 
 		expect(views[0]).toEqual({
 			recipeId: 999,
 			name: 'Försvunnen gryta',
+			cooked: true, // still cooked even though the recipe left the database
 			exists: false,
 			headline: null,
 			mainIngredient: null,
@@ -61,9 +66,9 @@ describe('buildPlanRecipeViews', () => {
 	it('preserves duplicates and order (same dish twice that week)', async () => {
 		const views = await buildPlanRecipeViews(
 			[
-				{ recipeId: 1, name: 'A' },
-				{ recipeId: 999, name: 'B' },
-				{ recipeId: 1, name: 'A' }
+				{ recipeId: 1, name: 'A', cooked: false },
+				{ recipeId: 999, name: 'B', cooked: true },
+				{ recipeId: 1, name: 'A', cooked: false }
 			],
 			stubStore()
 		);
@@ -73,5 +78,6 @@ describe('buildPlanRecipeViews', () => {
 			[999, false],
 			[1, true]
 		]);
+		expect(views.map((v) => v.cooked)).toEqual([false, true, false]);
 	});
 });

@@ -6,16 +6,17 @@ import type { PlanRecipeView } from '../../plans/types';
  * order are preserved; a recipe removed by a re-harvest falls back to the name
  * stored in the plan with exists: false. */
 export async function buildPlanRecipeViews(
-	recipes: { recipeId: number; name: string }[],
+	recipes: { recipeId: number; name: string; cooked: boolean }[],
 	store: RecipeStore
 ): Promise<PlanRecipeView[]> {
 	return Promise.all(
-		recipes.map(async ({ recipeId, name }) => {
+		recipes.map(async ({ recipeId, name, cooked }) => {
 			try {
 				const doc = await store.get(recipeId);
 				return {
 					recipeId,
 					name: doc.name,
+					cooked,
 					exists: true,
 					headline: doc.headline,
 					mainIngredient: doc.mainIngredient,
@@ -29,6 +30,7 @@ export async function buildPlanRecipeViews(
 				return {
 					recipeId,
 					name,
+					cooked,
 					exists: false,
 					headline: null,
 					mainIngredient: null,

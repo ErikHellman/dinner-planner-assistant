@@ -74,6 +74,8 @@ export interface WillysCartSnapshot {
 export interface PlanRecipeView {
 	recipeId: number;
 	name: string;
+	/** The per-entry "Klar" checkmark from the plan document. */
+	cooked: boolean;
 	exists: boolean;
 	headline: string | null;
 	mainIngredient: string | null;
