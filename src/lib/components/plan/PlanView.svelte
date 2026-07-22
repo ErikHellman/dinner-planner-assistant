@@ -66,7 +66,12 @@
 
 				<div class="grid">
 					{#each store.recipes as recipe, i (i)}
-						<PlanRecipeCard {recipe} ordinal={ordinals[recipe.recipeId] ?? i + 1} />
+						<PlanRecipeCard
+							{recipe}
+							ordinal={ordinals[recipe.recipeId] ?? i + 1}
+							pending={store.cookedPending.has(i)}
+							ontoggle={(next) => store.setRecipeCooked(i, next)}
+						/>
 					{/each}
 				</div>
 

@@ -13,6 +13,8 @@
 		| 'chevron-right'
 		| 'warning'
 		| 'check'
+		| 'circle'
+		| 'check-circle'
 		| 'search'
 		| 'star'
 		| 'star-outline'
@@ -67,6 +69,10 @@
 			'M12 17h.01'
 		],
 		check: ['M20 6L9 17l-5-5'],
+		circle: ['M12 12m-10 0a10 10 0 1 0 20 0a10 10 0 1 0 -20 0'],
+		// Same circle with a check inside — the checked and unchecked "Klar"
+		// states differ in shape, never only in colour.
+		'check-circle': ['M12 12m-10 0a10 10 0 1 0 20 0a10 10 0 1 0 -20 0', 'M8 12.5l2.5 2.5 5-5.5'],
 		search: ['M11 11m-8 0a8 8 0 1 0 16 0a8 8 0 1 0 -16 0', 'M21 21l-4.35-4.35'],
 		star: ['M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14 2 9.27l6.91-1.01z'],
 		// Same outline, stroked instead of filled — fill vs outline is what
