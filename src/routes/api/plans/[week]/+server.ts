@@ -1,6 +1,11 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { isPlanStatus, PlanStore, PlanStoreError } from '$lib/server/plans/store';
+import {
+	isPlanStatus,
+	PlanRecipeIndexError,
+	PlanStore,
+	PlanStoreError
+} from '$lib/server/plans/store';
 import { buildPlanRecipeViews } from '$lib/server/plans/views';
 import { parseWeekId } from '$lib/plans/week';
 import { defaultRecipesDir, RecipeStore } from '$lib/server/recipes/query';
@@ -36,22 +41,49 @@ export const GET: RequestHandler = async ({ params }) => {
 	}
 };
 
-/** Partial update of a week's plan: currently only the lifecycle status. */
+/** Partial update of a week's plan: the lifecycle status, or one recipe
+ * entry's "Klar" checkmark. Exactly one of the two body shapes. */
 export const PATCH: RequestHandler = async ({ params, request }) => {
 	if (!parseWeekId(params.week)) {
 		return badWeek(params.week);
 	}
-	const body = (await request.json().catch(() => null)) as { status?: unknown } | null;
-	if (!body || !isPlanStatus(body.status)) {
+	const body = (await request.json().catch(() => null)) as {
+		status?: unknown;
+		recipeIndex?: unknown;
+		cooked?: unknown;
+	} | null;
+
+	try {
+		if (
+			body &&
+			isPlanStatus(body.status) &&
+			body.recipeIndex === undefined &&
+			body.cooked === undefined
+		) {
+			return json({ plan: await plans.setStatus(params.week, body.status) });
+		}
+		if (
+			body &&
+			body.status === undefined &&
+			typeof body.recipeIndex === 'number' &&
+			typeof body.cooked === 'boolean'
+		) {
+			return json({
+				plan: await plans.setRecipeCooked(params.week, body.recipeIndex, body.cooked)
+			});
+		}
 		return json(
-			{ error: 'Expected { status: "new" | "ordered" }', code: 'bad_request' },
+			{
+				error: 'Expected { status: "new" | "ordered" } or { recipeIndex: number, cooked: boolean }',
+				code: 'bad_request'
+			},
 			{ status: 400 }
 		);
-	}
-	try {
-		return json({ plan: await plans.setStatus(params.week, body.status) });
 	} catch (err) {
-		// setStatus fails this way only when the week has no plan document.
+		if (err instanceof PlanRecipeIndexError) {
+			return json({ error: err.message, code: 'bad_request' }, { status: 400 });
+		}
+		// Any other PlanStoreError here means the week has no plan document.
 		if (err instanceof PlanStoreError) {
 			return json({ error: err.message, code: 'not_found' }, { status: 404 });
 		}
