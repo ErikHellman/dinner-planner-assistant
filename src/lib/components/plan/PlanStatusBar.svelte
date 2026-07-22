@@ -4,20 +4,36 @@
 
 	let {
 		status,
+		cookedCount,
+		recipeCount,
 		busy = false,
 		onchange
-	}: { status: PlanStatus; busy?: boolean; onchange: (next: PlanStatus) => void } = $props();
+	}: {
+		status: PlanStatus;
+		cookedCount: number;
+		recipeCount: number;
+		busy?: boolean;
+		onchange: (next: PlanStatus) => void;
+	} = $props();
 
 	const ordered = $derived(status === 'ordered');
 	const next = $derived<PlanStatus>(ordered ? 'new' : 'ordered');
 </script>
 
 <div class="bar">
-	<!-- State is carried by the word and by the check/outline, never by colour. -->
-	<span class="badge" class:ordered>
-		{#if ordered}<Icon name="check" size={16} />{/if}
-		{ordered ? 'Beställd' : 'Ny'}
-	</span>
+	<div class="state">
+		<!-- State is carried by the word and by the check/outline, never by colour. -->
+		<span class="badge" class:ordered>
+			{#if ordered}<Icon name="check" size={16} />{/if}
+			{ordered ? 'Beställd' : 'Ny'}
+		</span>
+		{#if recipeCount > 0}
+			<span class="progress">
+				{cookedCount} av {recipeCount}
+				{cookedCount === 1 ? 'klar' : 'klara'}
+			</span>
+		{/if}
+	</div>
 
 	<button type="button" disabled={busy} onclick={() => onchange(next)}>
 		{ordered ? 'Markera som ny' : 'Markera som beställd'}
@@ -31,6 +47,18 @@
 		justify-content: space-between;
 		gap: var(--space-3);
 		flex-wrap: wrap;
+	}
+
+	.state {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-3);
+		flex-wrap: wrap;
+	}
+
+	.progress {
+		font-size: var(--text-sm);
+		color: var(--muted);
 	}
 
 	.badge {

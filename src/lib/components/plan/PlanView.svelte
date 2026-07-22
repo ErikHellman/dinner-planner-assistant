@@ -27,6 +27,8 @@
 		}
 		return byRecipe;
 	});
+
+	const cookedCount = $derived(store.recipes.filter((r) => r.cooked).length);
 </script>
 
 <div class="page">
@@ -55,6 +57,8 @@
 			{:else}
 				<PlanStatusBar
 					status={plan.status}
+					{cookedCount}
+					recipeCount={store.recipes.length}
 					busy={store.saving}
 					onchange={(next) => store.setStatus(next)}
 				/>
