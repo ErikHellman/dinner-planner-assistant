@@ -83,6 +83,15 @@ describe('buildPlanHistory', () => {
 		expect(summary).not.toHaveProperty('willysCart');
 	});
 
+	it('does not leak the per-entry cooked flag to the agent', async () => {
+		await seed('2026-W30', [{ recipeId: 1, name: 'Lax' }]);
+		await store.setRecipeCooked('2026-W30', 0, true);
+
+		const [summary] = await buildPlanHistory(store, 8);
+
+		expect(summary.recipes).toEqual([{ recipeId: 1, name: 'Lax' }]);
+	});
+
 	it('keeps only the most recent weeks up to the limit', async () => {
 		await seed('2026-W27', [{ recipeId: 1, name: 'Lax' }]);
 		await seed('2026-W28', [{ recipeId: 2, name: 'Pasta' }]);

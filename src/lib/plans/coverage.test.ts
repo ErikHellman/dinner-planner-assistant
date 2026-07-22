@@ -37,7 +37,7 @@ function plan(overrides: {
 		weekId: '2026-W30',
 		servings: 4,
 		status: 'new',
-		recipes: [{ recipeId: 1, name: 'Lax' }],
+		recipes: [{ recipeId: 1, name: 'Lax', cooked: false }],
 		shoppingList: {
 			items: (overrides.items ?? []).map(item),
 			pantryStaples: (overrides.pantryStaples ?? []).map(item)

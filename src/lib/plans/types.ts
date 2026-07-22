@@ -24,8 +24,10 @@ export interface WeeklyPlan {
 	/** Lifecycle state. Documents written before this field existed load as
 	 * `ordered` — see PlanStore.load. */
 	status: PlanStatus;
-	/** Chosen recipes in input order; duplicates allowed (same dish twice). */
-	recipes: { recipeId: number; name: string }[];
+	/** Chosen recipes in input order; duplicates allowed (same dish twice).
+	 * `cooked` is the per-entry "Klar" checkmark set from the Veckans recept
+	 * tab; documents predating the field load as false — see PlanStore.load. */
+	recipes: { recipeId: number; name: string; cooked: boolean }[];
 	shoppingList: {
 		items: ShoppingListItem[];
 		pantryStaples: ShoppingListItem[];

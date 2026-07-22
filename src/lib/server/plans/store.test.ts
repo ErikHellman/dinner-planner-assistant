@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ShoppingList } from '../recipes/aggregate';
 import type { WillysCartSnapshot } from '../../plans/types';
-import { createWeeklyPlan, PlanStore, PlanStoreError } from './store';
+import { createWeeklyPlan, PlanRecipeIndexError, PlanStore, PlanStoreError } from './store';
 
 const LIST: ShoppingList = {
 	servings: 4,
@@ -19,6 +19,14 @@ const LIST: ShoppingList = {
 	],
 	pantryStaples: [{ name: 'salt', amounts: [], toTaste: true, recipeIds: [100575] }],
 	generatedAt: '2026-07-19T10:00:00.000Z'
+};
+
+const TWO_RECIPES: ShoppingList = {
+	...LIST,
+	recipes: [
+		{ recipeId: 100575, name: 'Grillad fläskkotlett' },
+		{ recipeId: 100862, name: 'Krämig kycklinggryta' }
+	]
 };
 
 const SNAPSHOT: WillysCartSnapshot = {
@@ -149,6 +157,65 @@ describe('PlanStore', () => {
 		await expect(store.setStatus('2026-W30', 'ordered')).rejects.toThrow(/no plan/i);
 	});
 
+	it('marks a recipe entry as cooked and back again', async () => {
+		await store.save(createWeeklyPlan(TWO_RECIPES, '2026-W29'));
+
+		const cooked = await store.setRecipeCooked('2026-W29', 1, true);
+		expect(cooked.recipes.map((r) => r.cooked)).toEqual([false, true]);
+		await expect(store.load('2026-W29')).resolves.toMatchObject({
+			recipes: [{ cooked: false }, { cooked: true }]
+		});
+
+		await store.setRecipeCooked('2026-W29', 1, false);
+		const reverted = await store.load('2026-W29');
+		expect(reverted?.recipes.map((r) => r.cooked)).toEqual([false, false]);
+	});
+
+	it('refuses to mark a recipe when the week has no plan', async () => {
+		await expect(store.setRecipeCooked('2026-W30', 0, true)).rejects.toThrow(/no plan/i);
+	});
+
+	it('rejects an index that points outside the recipe list', async () => {
+		await store.save(createWeeklyPlan(LIST, '2026-W29'));
+		await expect(store.setRecipeCooked('2026-W29', 1, true)).rejects.toThrow(PlanRecipeIndexError);
+		await expect(store.setRecipeCooked('2026-W29', -1, true)).rejects.toThrow(PlanRecipeIndexError);
+		await expect(store.setRecipeCooked('2026-W29', 0.5, true)).rejects.toThrow(
+			PlanRecipeIndexError
+		);
+	});
+
+	it('reads a plan written before cooked flags existed as all-uncooked', async () => {
+		const plan = createWeeklyPlan(LIST, '2026-W29');
+		const legacy = { ...plan, recipes: [{ recipeId: 100575, name: 'Grillad fläskkotlett' }] };
+		await writeFile(path.join(dir, '2026-W29.json'), JSON.stringify(legacy, null, 2));
+
+		const loaded = await store.load('2026-W29');
+		expect(loaded?.recipes).toEqual([
+			{ recipeId: 100575, name: 'Grillad fläskkotlett', cooked: false }
+		]);
+	});
+
+	it('does not drop one of two overlapping cooked toggles', async () => {
+		await store.save(createWeeklyPlan(TWO_RECIPES, '2026-W29'));
+
+		await Promise.all([
+			store.setRecipeCooked('2026-W29', 0, true),
+			store.setRecipeCooked('2026-W29', 1, true)
+		]);
+
+		const loaded = await store.load('2026-W29');
+		expect(loaded?.recipes.map((r) => r.cooked)).toEqual([true, true]);
+	});
+
+	it('keeps the cooked flags when a Willys snapshot is recorded', async () => {
+		await store.save(createWeeklyPlan(TWO_RECIPES, '2026-W29'));
+		await store.setRecipeCooked('2026-W29', 0, true);
+
+		const updated = await store.setWillysSnapshot('2026-W29', SNAPSHOT);
+
+		expect(updated.recipes.map((r) => r.cooked)).toEqual([true, false]);
+	});
+
 	it('reads a plan written before statuses existed as ordered', async () => {
 		const { status, ...legacy } = createWeeklyPlan(LIST, '2026-W29');
 		expect(status).toBe('new'); // guards against the field being dropped silently
@@ -226,7 +293,8 @@ describe('createWeeklyPlan', () => {
 		const plan = createWeeklyPlan(LIST, '2026-W29');
 		expect(plan.version).toBe(1);
 		expect(plan.servings).toBe(4);
-		expect(plan.recipes).toEqual(LIST.recipes);
+		expect(plan.recipes).toEqual(LIST.recipes.map((r) => ({ ...r, cooked: false })));
+		expect(LIST.recipes[0]).not.toHaveProperty('cooked'); // input untouched
 		expect(plan.shoppingList.items).toEqual(LIST.items);
 		expect(plan.shoppingList.pantryStaples).toEqual(LIST.pantryStaples);
 	});

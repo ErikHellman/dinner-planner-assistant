@@ -7,6 +7,10 @@ import { writeFileAtomic } from '../recipes/atomic-write';
 
 export class PlanStoreError extends Error {}
 
+/** The index does not point at a recipe entry in the week's plan — a caller
+ * mistake (HTTP 400), unlike a missing plan document (404). */
+export class PlanRecipeIndexError extends PlanStoreError {}
+
 const WEEK_FILE_PATTERN = /^(\d{4}-W\d{2})\.json$/;
 
 export function defaultPlansDir(): string {
@@ -27,7 +31,7 @@ export function createWeeklyPlan(list: ShoppingList, weekId: string): WeeklyPlan
 		weekId,
 		servings: list.servings,
 		status: 'new',
-		recipes: list.recipes,
+		recipes: list.recipes.map((recipe) => ({ ...recipe, cooked: false })),
 		shoppingList: { items: list.items, pantryStaples: list.pantryStaples },
 		willysCart: null,
 		generatedAt: list.generatedAt,
@@ -43,8 +47,9 @@ export function isPlanStatus(value: unknown): value is PlanStatus {
 
 /** Legacy documents predate the field, so absent is allowed — but a status
  * that IS present and unrecognised means a corrupt file, not an old one. */
-function isWeeklyPlanShape(value: unknown): value is Omit<WeeklyPlan, 'status'> & {
+function isWeeklyPlanShape(value: unknown): value is Omit<WeeklyPlan, 'status' | 'recipes'> & {
 	status?: PlanStatus;
+	recipes: { recipeId: number; name: string; cooked?: boolean }[];
 } {
 	if (typeof value !== 'object' || value === null) return false;
 	const plan = value as Partial<WeeklyPlan>;
@@ -120,6 +125,10 @@ export class PlanStore {
 		return {
 			...parsed,
 			status: parsed.status ?? 'ordered',
+			// Entries written before the "Klar" checkmark existed load as uncooked —
+			// unlike the status backfill, claiming an old dish was cooked would make
+			// the progress tracker lie.
+			recipes: parsed.recipes.map((recipe) => ({ ...recipe, cooked: recipe.cooked ?? false })),
 			willysCart: normalizeSnapshot(parsed.willysCart)
 		};
 	}
@@ -151,23 +160,60 @@ export class PlanStore {
 		}
 	}
 
+	/** Serializes read-modify-write cycles. Two rapid "Klar" taps on different
+	 * cards issue overlapping PATCHes, and interleaving their load-modify-save
+	 * would silently drop whichever loaded first. Scoped to this instance — the
+	 * UI's writes all flow through the one store in the [week] route module. */
+	#writes: Promise<unknown> = Promise.resolve();
+
+	/** Queue a load-modify-save cycle behind any in-flight one. A failed write
+	 * does not poison the queue for the next caller. */
+	#update(
+		weekId: string,
+		missing: string,
+		mutate: (plan: WeeklyPlan) => WeeklyPlan
+	): Promise<WeeklyPlan> {
+		const next = this.#writes
+			.catch(() => {})
+			.then(async () => {
+				const plan = await this.load(weekId);
+				if (!plan) throw new PlanStoreError(missing);
+				const { plan: saved } = await this.save(mutate(plan));
+				return saved;
+			});
+		this.#writes = next;
+		return next;
+	}
+
 	/** Set an existing week's lifecycle status (new ⇄ ordered). */
 	async setStatus(weekId: string, status: PlanStatus): Promise<WeeklyPlan> {
-		const plan = await this.load(weekId);
-		if (!plan) {
-			throw new PlanStoreError(`No plan for week ${weekId} — nothing to mark.`);
-		}
-		const { plan: saved } = await this.save({ ...plan, status });
-		return saved;
+		return this.#update(weekId, `No plan for week ${weekId} — nothing to mark.`, (plan) => ({
+			...plan,
+			status
+		}));
+	}
+
+	/** Set one entry's "Klar" checkmark on an existing week's plan. */
+	async setRecipeCooked(weekId: string, index: number, cooked: boolean): Promise<WeeklyPlan> {
+		return this.#update(weekId, `No plan for week ${weekId} — nothing to mark.`, (plan) => {
+			if (!Number.isInteger(index) || index < 0 || index >= plan.recipes.length) {
+				throw new PlanRecipeIndexError(
+					`No recipe at index ${index} — the ${weekId} plan has ${plan.recipes.length} recipes.`
+				);
+			}
+			return {
+				...plan,
+				recipes: plan.recipes.map((recipe, i) => (i === index ? { ...recipe, cooked } : recipe))
+			};
+		});
 	}
 
 	/** Attach a Willys cart snapshot to an existing week's plan. */
 	async setWillysSnapshot(weekId: string, snapshot: WillysCartSnapshot): Promise<WeeklyPlan> {
-		const plan = await this.load(weekId);
-		if (!plan) {
-			throw new PlanStoreError(`No plan for week ${weekId} — aggregate the week's recipes first.`);
-		}
-		const { plan: saved } = await this.save({ ...plan, willysCart: snapshot });
-		return saved;
+		return this.#update(
+			weekId,
+			`No plan for week ${weekId} — aggregate the week's recipes first.`,
+			(plan) => ({ ...plan, willysCart: snapshot })
+		);
 	}
 }

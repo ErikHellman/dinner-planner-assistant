@@ -45,7 +45,8 @@ export async function buildPlanHistory(store: PlanStore, limit: number): Promise
 					weekId: plan.weekId,
 					status: plan.status,
 					servings: plan.servings,
-					recipes: plan.recipes
+					// The "Klar" checkmark is UI state, not agent context — strip it.
+					recipes: plan.recipes.map(({ recipeId, name }) => ({ recipeId, name }))
 				} satisfies PlanSummary;
 			} catch (err) {
 				if (err instanceof PlanStoreError) return null;
