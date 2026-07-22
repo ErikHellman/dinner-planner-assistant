@@ -25,6 +25,7 @@
 		class="klar"
 		class:done={recipe.cooked}
 		disabled={pending}
+		aria-label="Klar: {recipe.name}"
 		aria-pressed={recipe.cooked}
 		onclick={() => ontoggle(!recipe.cooked)}
 	>

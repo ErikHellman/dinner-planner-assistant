@@ -107,9 +107,14 @@ a clear "credentials missing" error.
   nullable `willysCart` snapshot). `status` is `'new' | 'ordered'` ("Ny" /
   "Beställd" in the UI only): new plans start `new`, the user toggles it from
   the Veckans recept tab via `PATCH /api/plans/[week]`, and re-aggregating a
-  week resets it. Gotcha: `load()` maps a MISSING status to `ordered` — plan
-  docs predating the field are backfilled that way, so never make the field
-  optional-by-default elsewhere. No agent tool sets the status. `views.ts` joins plan recipes against the database
+  week resets it. Each recipe entry also carries `cooked` (the per-entry
+  "Klar" checkmark, toggled from the same tab via PATCH
+  `{recipeIndex, cooked}`); re-aggregating resets it too. Gotcha: `load()`
+  maps a MISSING status to `ordered` but a missing `cooked` to `false` —
+  opposite defaults, both deliberate — and plan docs predating either field
+  are backfilled that way, so never make the fields optional-by-default
+  elsewhere. No agent tool sets the status or the cooked flag (`plan_history`
+  strips `cooked`). `views.ts` joins plan recipes against the database
   for display (`exists` fallback when a re-harvest removed a recipe).
   `history.ts` (`buildPlanHistory`) summarizes the most recent weeks to
   weekId + status + servings + recipes for the `plan_history` tool, skipping
@@ -179,7 +184,7 @@ writing` state machine behind every "the agent is working" affordance
   `api/cart` (GET/DELETE + POST `items` with ABSOLUTE quantity),
   `api/recipes` (+ `[id]`, `[id]/image?size=` — serves `data/recipes/images/`
   with immutable caching), `api/plans` (+ `[week]`: GET the plan, PATCH
-  `{status}`), `api/verdicts` (GET all; `[id]` PUT
+  `{status}` or `{recipeIndex, cooked}`), `api/verdicts` (GET all; `[id]` PUT
   `{verdict: 'liked' | 'vetoed' | null}`, null clears),
   `api/settings` (GET + PUT a partial update; `models/` lists
   Pi's provider/model catalog for the dropdowns). Wire errors are
