@@ -14,3 +14,6 @@ Project plan and description - Dinner planner assistant.md
 
 # Generated data
 /data/
+
+# Claude Code worktrees and local state (each worktree is a full repo copy)
+/.claude/
