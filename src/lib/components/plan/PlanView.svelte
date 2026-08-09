@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { planViewStore } from '$lib/plans/plan-view.svelte';
+	import Icon from '../icons/Icon.svelte';
 	import Banner from '../ui/Banner.svelte';
 	import EmptyState from '../ui/EmptyState.svelte';
 	import Spinner from '../ui/Spinner.svelte';
@@ -29,6 +30,17 @@
 	});
 
 	const cookedCount = $derived(store.recipes.filter((r) => r.cooked).length);
+
+	/** Week the delete confirm was armed for — switching week disarms it, so
+	 * "Ja, ta bort" can never fire against a different week than the one the
+	 * user was looking at when they pressed the button. */
+	let confirmDeleteWeek = $state<string | null>(null);
+	const confirmingDelete = $derived(confirmDeleteWeek === store.selectedWeek);
+
+	async function deletePlan() {
+		confirmDeleteWeek = null;
+		await store.deletePlan();
+	}
 </script>
 
 <div class="page">
@@ -98,6 +110,28 @@
 						varukorgen och spara den i planen.
 					</Banner>
 				{/if}
+
+				<div class="actions">
+					{#if confirmingDelete}
+						<span class="confirm" role="alert">Är du säker?</span>
+						<button type="button" class="danger" onclick={deletePlan} disabled={store.saving}>
+							Ja, ta bort
+						</button>
+						<button type="button" class="ghost" onclick={() => (confirmDeleteWeek = null)}>
+							Avbryt
+						</button>
+					{:else}
+						<button
+							type="button"
+							class="ghost"
+							onclick={() => (confirmDeleteWeek = store.selectedWeek)}
+							disabled={store.saving}
+						>
+							<Icon name="trash" size={16} />
+							Ta bort veckans plan
+						</button>
+					{/if}
+				</div>
 			{/if}
 		</div>
 	</div>
@@ -151,6 +185,51 @@
 		margin: 0;
 		color: var(--muted);
 		font-size: var(--text-sm);
+	}
+
+	.actions {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		flex-wrap: wrap;
+		padding-bottom: var(--space-4);
+	}
+
+	.confirm {
+		font-weight: 600;
+	}
+
+	.actions button {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		font: inherit;
+		border-radius: var(--radius);
+		padding: 0.6rem 1rem;
+		cursor: pointer;
+	}
+
+	.ghost {
+		background: none;
+		border: 1px solid var(--border);
+		color: var(--text);
+	}
+
+	.ghost:hover:not(:disabled) {
+		background: var(--surface-2);
+	}
+
+	.danger {
+		background: var(--error);
+		border: none;
+		color: var(--bg);
+		font-weight: 600;
+	}
+
+	.ghost:disabled,
+	.danger:disabled {
+		opacity: 0.5;
+		cursor: default;
 	}
 
 	.grid {

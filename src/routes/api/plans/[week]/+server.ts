@@ -41,6 +41,20 @@ export const GET: RequestHandler = async ({ params }) => {
 	}
 };
 
+/** Remove a week's plan document. Idempotent like PlanStore.delete: a week
+ * without a plan reports deleted: false instead of 404, since the goal state
+ * (no plan) already holds. */
+export const DELETE: RequestHandler = async ({ params }) => {
+	if (!parseWeekId(params.week)) {
+		return badWeek(params.week);
+	}
+	try {
+		return json({ deleted: await plans.delete(params.week) });
+	} catch (err) {
+		return planError(err);
+	}
+};
+
 /** Partial update of a week's plan: the lifecycle status, or one recipe
  * entry's "Klar" checkmark. Exactly one of the two body shapes. */
 export const PATCH: RequestHandler = async ({ params, request }) => {

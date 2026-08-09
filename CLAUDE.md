@@ -190,7 +190,9 @@ writing` state machine behind every "the agent is working" affordance
   `api/cart` (GET/DELETE + POST `items` with ABSOLUTE quantity),
   `api/recipes` (+ `[id]`, `[id]/image?size=` — serves `data/recipes/images/`
   with immutable caching), `api/plans` (+ `[week]`: GET the plan, PATCH
-  `{status}` or `{recipeIndex, cooked}`), `api/verdicts` (GET all; `[id]` PUT
+  `{status}` or `{recipeIndex, cooked}`, DELETE the whole plan — idempotent
+  `{deleted: boolean}`, backs the "Ta bort veckans plan" button in the
+  Veckans recept tab), `api/verdicts` (GET all; `[id]` PUT
   `{verdict: 'liked' | 'vetoed' | null}`, null clears),
   `api/settings` (GET + PUT a partial update; `models/` lists
   Pi's provider/model catalog for the dropdowns). Wire errors are

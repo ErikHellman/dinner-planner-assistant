@@ -78,6 +78,28 @@ export class PlanViewStore {
 		}
 	}
 
+	/** Delete the loaded week's plan document entirely, then refetch so the
+	 * empty state and the week list reflect the removal. Shares the `saving`
+	 * flag with setStatus so the status toggle and the delete button cannot
+	 * race each other. */
+	async deletePlan(): Promise<void> {
+		const week = this.selectedWeek;
+		if (!this.plan || this.saving) return;
+		this.saving = true;
+		this.error = null;
+		try {
+			await apiFetch<{ deleted: boolean }>(`/api/plans/${week}`, { method: 'DELETE' });
+		} catch (err) {
+			this.error = messageFor(err);
+			return;
+		} finally {
+			this.saving = false;
+		}
+		// Skip the refetch if the user switched week while the delete was in
+		// flight — load() would yank them back to the deleted week.
+		if (week === this.selectedWeek) await this.load(week);
+	}
+
 	/** Mark one recipe entry cooked/uncooked. Applies only that entry from the
 	 * response — two overlapping toggles return two full documents, and the
 	 * slower response is stale for the other entry. */
