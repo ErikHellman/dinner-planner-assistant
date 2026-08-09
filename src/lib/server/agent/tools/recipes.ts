@@ -55,9 +55,7 @@ export function createRecipeTools(
 				),
 				maxTimeMinutes: Type.Optional(Type.Number({ description: 'Max cooking time in minutes' })),
 				maxKcal: Type.Optional(Type.Number({ description: 'Max energy per serving in kcal' })),
-				minProtein: Type.Optional(
-					Type.Number({ description: 'Min protein per serving in grams' })
-				)
+				minProtein: Type.Optional(Type.Number({ description: 'Min protein per serving in grams' }))
 			}),
 			execute: (_id, params) => guarded(() => store.search(params))
 		}),

@@ -130,9 +130,9 @@ describe('search', () => {
 		// >= semantics: BOWL (protein 20) is included at exactly 20; SOPPA (no nutrition) never matches.
 		expect((await store.search({ minProtein: 20 })).map((h) => h.recipeId)).toEqual([2, 1]);
 		expect((await store.search({ minProtein: 25 })).map((h) => h.recipeId)).toEqual([1]);
-		expect((await store.search({ maxKcal: 600, minProtein: 25 })).map((h) => h.recipeId)).toEqual(
-			[1]
-		);
+		expect((await store.search({ maxKcal: 600, minProtein: 25 })).map((h) => h.recipeId)).toEqual([
+			1
+		]);
 		// LAX passes maxKcal 600 but fails minProtein 30 (29.5 g) — filters AND together.
 		expect(await store.search({ maxKcal: 600, minProtein: 30 })).toEqual([]);
 	});
