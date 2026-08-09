@@ -9,11 +9,12 @@ import { getSettingsSnapshot } from '$lib/server/settings/shared';
 export const GET: RequestHandler = () => {
 	// Both reads go through the saved settings first (.env is the fallback), so
 	// the banner reflects what the Inställningar tab shows.
-	const { provider, model, apiKeyVar, apiKeyConfigured } = describeAgentConfig();
+	const { provider, model, reasoningEffort, apiKeyVar, apiKeyConfigured } = describeAgentConfig();
 	return json({
 		ok: apiKeyConfigured,
 		provider,
 		model,
+		reasoningEffort,
 		apiKeyVar,
 		apiKeyConfigured,
 		willysConfigured: isWillysConfigured(effectiveWillysEnv(getSettingsSnapshot, env))

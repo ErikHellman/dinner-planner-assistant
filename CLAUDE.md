@@ -51,12 +51,16 @@ Two layers, settings first and `.env` as the fallback for every field —
 
 `data/settings.json` (git-ignored), written from the Inställningar tab: extra
 system-prompt instructions, food preferences, dislikes/allergies, provider,
-model, API key and Willys credentials. The two secrets are encrypted at rest
+model, reasoning effort, API key and Willys credentials. The two secrets are encrypted at rest
 (AES-256-GCM, key auto-generated in `data/settings.key`, mode 0600) and never
 reach the browser — the API reports only `apiKeySource`/`passwordSource`.
 
 `.env` (git-ignored, template in `.env.example`): `PI_PROVIDER`, `PI_MODEL`,
-the provider's API key (`<PROVIDER>_API_KEY`, e.g. `ANTHROPIC_API_KEY`), and
+`PI_REASONING_EFFORT` (off|minimal|low|medium|high|xhigh|max, default
+medium — passed to Pi as the session `thinkingLevel`, which becomes Berget's
+`reasoning_effort` or an Anthropic thinking budget; Pi clamps unsupported
+levels per model), the provider's API key (`<PROVIDER>_API_KEY`, e.g.
+`ANTHROPIC_API_KEY`), and
 `WILLYS_USERNAME`/`WILLYS_PASSWORD` (Swedish personnummer or Willys Plus
 number + password). Without an API key the app boots and shows a banner; chat
 returns a clear error. Without Willys credentials the grocery tools fail with
@@ -81,8 +85,14 @@ a clear "credentials missing" error.
   `api/settings/models` catalog route): it registers the custom `berget`
   provider (Berget AI, OpenAI-compatible, `BERGET_API_KEY`) with a curated
   list of its tool-capable chat models — context windows are hand-maintained
-  there because Berget's `/v1/models` does not report them — and builds the
-  name-sorted provider/model catalog for the dropdowns.
+  there because Berget's `/v1/models` does not report them, and so are the
+  reasoning flags: reasoning models carry `thinkingLevelMap: { off: 'none' }`
+  (level "off" must SEND Berget's `reasoning_effort: "none"`; omitting the
+  param would leave the model at its server default) — and builds the
+  name-sorted provider/model catalog for the dropdowns, each model with its
+  supported `reasoningLevels` (`supportedReasoningLevels()` mirrors pi-ai's
+  unimportable `getSupportedThinkingLevels`: `['off']` for non-reasoning
+  models; `xhigh`/`max` only with an explicit map entry).
 - `src/lib/server/agent/tools/willys.ts` — wraps `WillysClient` as native Pi
   tools (`willys_search`, `willys_product`, `willys_cart_view`,
   `willys_cart_add`, `willys_cart_remove`, `willys_cart_clear`). Checkout is

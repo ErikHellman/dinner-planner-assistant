@@ -15,7 +15,7 @@ describe('toSettingsView', () => {
 	it('never exposes a secret value', () => {
 		const view = toSettingsView(
 			settings({
-				llm: { provider: null, model: null, apiKey: 'sk-hemlig' },
+				llm: { provider: null, model: null, reasoningEffort: null, apiKey: 'sk-hemlig' },
 				willys: { username: '199001011234', password: 'hemligt' }
 			}),
 			{}
@@ -40,6 +40,12 @@ describe('toSettingsView', () => {
 	it('includes the core prompt for the read-only preview', () => {
 		expect(toSettingsView(settings(), {}).corePrompt).toContain('Dinner Planner Assistant');
 	});
+
+	it('reports the stored and effective reasoning effort', () => {
+		const view = toSettingsView(settings(), { PI_REASONING_EFFORT: 'high' });
+		expect(view.llm.reasoningEffort).toBeNull();
+		expect(view.llm.effectiveReasoningEffort).toBe('high');
+	});
 });
 
 describe('parseSettingsPatch', () => {
@@ -56,6 +62,24 @@ describe('parseSettingsPatch', () => {
 		expect(() => parseSettingsPatch({ foodPreferences: 42 })).toThrow(SettingsRequestError);
 		expect(() => parseSettingsPatch({ llm: 'anthropic' })).toThrow(SettingsRequestError);
 		expect(() => parseSettingsPatch({ foodPreferences: 'x'.repeat(20_001) })).toThrow(
+			SettingsRequestError
+		);
+	});
+
+	it('accepts a known reasoning effort and the empty clear signal', () => {
+		expect(parseSettingsPatch({ llm: { reasoningEffort: 'high' } })).toEqual({
+			llm: { reasoningEffort: 'high' }
+		});
+		expect(parseSettingsPatch({ llm: { reasoningEffort: '' } })).toEqual({
+			llm: { reasoningEffort: '' }
+		});
+	});
+
+	it('rejects an unknown reasoning effort', () => {
+		expect(() => parseSettingsPatch({ llm: { reasoningEffort: 'turbo' } })).toThrow(
+			SettingsRequestError
+		);
+		expect(() => parseSettingsPatch({ llm: { reasoningEffort: 42 } })).toThrow(
 			SettingsRequestError
 		);
 	});

@@ -1,8 +1,9 @@
-import type { SettingsSource } from '../../settings/types';
+import { isReasoningEffort, type ReasoningEffort, type SettingsSource } from '../../settings/types';
 import type { ResolvedSettings } from './store';
 
 export const DEFAULT_PROVIDER = 'anthropic';
 export const DEFAULT_MODEL = 'claude-sonnet-5';
+export const DEFAULT_REASONING_EFFORT: ReasoningEffort = 'medium';
 
 export type EnvRecord = Record<string, string | undefined>;
 
@@ -22,6 +23,7 @@ function pick(fromSettings: string | null, fromEnv: string | undefined) {
 export interface EffectiveAgentConfig {
 	provider: string;
 	model: string;
+	reasoningEffort: ReasoningEffort;
 	/** null when neither settings nor .env supply a key. */
 	apiKey: string | null;
 	apiKeyVar: string;
@@ -39,9 +41,13 @@ export function effectiveAgentConfig(
 ): EffectiveAgentConfig {
 	const provider = pick(settings.llm.provider, env.PI_PROVIDER).value ?? DEFAULT_PROVIDER;
 	const model = pick(settings.llm.model, env.PI_MODEL).value ?? DEFAULT_MODEL;
+	// An unknown level (garbage in .env or a hand-edited file) degrades to the
+	// default instead of crashing session init; Pi additionally clamps per model.
+	const rawEffort = pick(settings.llm.reasoningEffort, env.PI_REASONING_EFFORT).value;
+	const reasoningEffort = isReasoningEffort(rawEffort) ? rawEffort : DEFAULT_REASONING_EFFORT;
 	const apiKeyVar = apiKeyVarFor(provider);
 	const { value: apiKey, source: apiKeySource } = pick(settings.llm.apiKey, env[apiKeyVar]);
-	return { provider, model, apiKey, apiKeyVar, apiKeySource };
+	return { provider, model, reasoningEffort, apiKey, apiKeyVar, apiKeySource };
 }
 
 export interface EffectiveWillysCredentials {
