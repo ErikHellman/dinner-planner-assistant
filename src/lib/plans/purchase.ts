@@ -121,6 +121,17 @@ function canonicalDemand(unit: string | null): { unit: CanonicalUnit; factor: nu
 const CANONICAL_ORDER: readonly CanonicalUnit[] = ['g', 'ml', 'st'];
 
 /**
+ * How a cart line reads as a purchase: approximate grams for weight-priced
+ * lines, otherwise whole packages of the product's stated size ("2 × 400g").
+ */
+export function purchaseLineLabel(line: NormalizedCartLine): string {
+	if (isWeightProduct(line.productId)) return `ca ${line.quantity} g`;
+	if (line.pickUnit === 'kilogram') return `${line.quantity} kg`;
+	const displaySize = line.displaySize?.trim();
+	return displaySize ? `${line.quantity} × ${displaySize}` : `${line.quantity} st`;
+}
+
+/**
  * Summarize what was bought for one shopping-list item: the covering cart
  * lines as whole packages, and required-vs-bought comparisons for every
  * canonical dimension that both the demand and EVERY covering line declare.
@@ -145,22 +156,12 @@ export function summarizePurchase(
 	const contributions: { dims: Partial<Record<CanonicalUnit, number>>; approximate: boolean }[] =
 		[];
 	for (const line of lines) {
+		purchaseLines.push({ productId: line.productId, name: line.name, label: purchaseLineLabel(line) });
 		if (isWeightProduct(line.productId)) {
-			purchaseLines.push({
-				productId: line.productId,
-				name: line.name,
-				label: `ca ${line.quantity} g`
-			});
 			contributions.push({ dims: { g: line.quantity }, approximate: true });
 			continue;
 		}
 		const size = parsePackageSize(line.displaySize, line.name);
-		const displaySize = line.displaySize?.trim();
-		purchaseLines.push({
-			productId: line.productId,
-			name: line.name,
-			label: displaySize ? `${line.quantity} × ${displaySize}` : `${line.quantity} st`
-		});
 		const dims: Partial<Record<CanonicalUnit, number>> = {};
 		for (const unit of CANONICAL_ORDER) {
 			const per = size[unit];

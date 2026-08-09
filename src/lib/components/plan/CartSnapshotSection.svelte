@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { isWeightProduct } from '$lib/cart/weight';
 	import type { CoverageDiff } from '$lib/plans/coverage';
+	import { purchaseLineLabel } from '$lib/plans/purchase';
 	import type { WillysCartSnapshot } from '$lib/plans/types';
 	import Icon from '../icons/Icon.svelte';
 
@@ -12,11 +12,6 @@
 		dateStyle: 'medium',
 		timeStyle: 'short'
 	});
-
-	function quantityText(line: WillysCartSnapshot['lines'][number]): string {
-		if (isWeightProduct(line.productId)) return `${line.quantity} g`;
-		return line.pickUnit === 'kilogram' ? `${line.quantity} kg` : `${line.quantity} st`;
-	}
 </script>
 
 <section>
@@ -65,7 +60,7 @@
 				{#if diff.hasCoverage && extraIds.has(line.productId)}
 					<span class="badge">utöver listan</span>
 				{/if}
-				<span class="qty">{quantityText(line)}</span>
+				<span class="qty">{purchaseLineLabel(line)}</span>
 				<span class="total">{line.lineTotal.formatted}</span>
 			</li>
 		{/each}
