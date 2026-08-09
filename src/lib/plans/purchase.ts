@@ -156,7 +156,11 @@ export function summarizePurchase(
 	const contributions: { dims: Partial<Record<CanonicalUnit, number>>; approximate: boolean }[] =
 		[];
 	for (const line of lines) {
-		purchaseLines.push({ productId: line.productId, name: line.name, label: purchaseLineLabel(line) });
+		purchaseLines.push({
+			productId: line.productId,
+			name: line.name,
+			label: purchaseLineLabel(line)
+		});
 		if (isWeightProduct(line.productId)) {
 			contributions.push({ dims: { g: line.quantity }, approximate: true });
 			continue;

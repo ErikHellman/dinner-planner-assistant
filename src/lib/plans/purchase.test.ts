@@ -87,7 +87,9 @@ describe('summarizePurchase', () => {
 		const purchase = summarizePurchase(item('torskfilé', [amount(600, 'g')]), [
 			cartLine('1_ST', 'Torskfilé Fryst', 2, '400g')
 		]);
-		expect(purchase.lines).toEqual([{ productId: '1_ST', name: 'Torskfilé Fryst', label: '2 × 400g' }]);
+		expect(purchase.lines).toEqual([
+			{ productId: '1_ST', name: 'Torskfilé Fryst', label: '2 × 400g' }
+		]);
 		expect(purchase.comparisons).toEqual([
 			{ unit: 'g', required: 600, bought: 800, diff: 200, approximate: false }
 		]);

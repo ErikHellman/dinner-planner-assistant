@@ -74,7 +74,11 @@ export function buildCoverageDiff(plan: WeeklyPlan): CoverageDiff {
 			const coveringLines = productIds
 				.map((id) => linesById.get(id))
 				.filter((l): l is NormalizedCartLine => l !== undefined);
-			matched.push({ name: item.name, productIds, purchase: summarizePurchase(item, coveringLines) });
+			matched.push({
+				name: item.name,
+				productIds,
+				purchase: summarizePurchase(item, coveringLines)
+			});
 		} else {
 			unmatched.push(item.name);
 		}
