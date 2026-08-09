@@ -160,6 +160,61 @@ describe('aggregateIngredients', () => {
 		const { items } = aggregateIngredients([list(1, 'A', [ing('ägg', 2, null)])], 2);
 		expect(items[0].amounts).toEqual([{ value: 2, unit: null, display: '2' }]);
 	});
+
+	it('converts sachet units with a volume size in the name into the ml bucket', () => {
+		// The issue's literal example: fractional "påse" of a 15 ml vinegar sachet.
+		const { items } = aggregateIngredients(
+			[
+				list(1, 'A', [ing('vitvinsvinäger 15ml', 0.5, 'påse')]),
+				list(2, 'B', [ing('vitvinsvinäger 15ml', 1, 'påse')])
+			],
+			2
+		);
+		// 1.5 påse × 15 ml = 22.5 ml -> 1.5 msk, never "1.5 påse"
+		expect(items[0].amounts).toEqual([{ value: 22.5, unit: 'ml', display: '1.5 msk' }]);
+	});
+
+	it('converts sachet units with a mass size in the name into the gram bucket', () => {
+		const { items } = aggregateIngredients(
+			[list(1, 'A', [ing('räkor (300g)', 1, 'förp'), ing('räkor (300g)', 100, 'g')])],
+			2
+		);
+		expect(items[0].amounts).toEqual([{ value: 400, unit: 'g', display: '400 g' }]);
+	});
+
+	it('scales converted sachet sizes by servings', () => {
+		const { items } = aggregateIngredients([list(1, 'A', [ing('räkor (300g)', 1, 'förp')])], 3);
+		expect(items[0].amounts).toEqual([{ value: 450, unit: 'g', display: '450 g' }]);
+	});
+
+	it('keeps the exact fractional demand for sachets without a size in the name', () => {
+		const { items } = aggregateIngredients(
+			[
+				list(1, 'A', [ing('kycklingbuljong', 0.5, 'förp')]),
+				list(2, 'B', [ing('kycklingbuljong', 0.5, 'förp')])
+			],
+			5
+		);
+		expect(items[0].amounts).toEqual([{ value: 2.5, unit: 'förp', display: '2.5 förp' }]);
+	});
+
+	it('does not mistake percentages or digits inside words for sizes', () => {
+		const { items } = aggregateIngredients(
+			[list(1, 'A', [ing('mild yoghurt 3%', 1, 'förp'), ing('rostad lök 3g1', 1, 'påse')])],
+			2
+		);
+		expect(items.find((i) => i.name === 'mild yoghurt 3%')?.amounts).toEqual([
+			{ value: 1, unit: 'förp', display: '1 förp' }
+		]);
+		expect(items.find((i) => i.name === 'rostad lök 3g1')?.amounts).toEqual([
+			{ value: 1, unit: 'påse', display: '1 påse' }
+		]);
+	});
+
+	it('never converts sized names under non-sachet units', () => {
+		const { items } = aggregateIngredients([list(1, 'A', [ing('räkor (300g)', 2, 'st')])], 2);
+		expect(items[0].amounts).toEqual([{ value: 2, unit: 'st', display: '2 st' }]);
+	});
 });
 
 function doc(recipeId: number, name: string, ingredients: RecipeIngredient[]): RecipeDoc {
