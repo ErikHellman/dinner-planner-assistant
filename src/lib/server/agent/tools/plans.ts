@@ -99,7 +99,7 @@ export function createPlanTools(deps: {
 			name: 'plan_cart_diff',
 			label: 'Check cart against plan',
 			description:
-				"Compare the week's shopping list against the products recorded in its cart, using the coverage you passed to plan_record_cart. Returns matched items, unmatched items (ingredients nothing was bought for — fix these) and extra products. hasCoverage is false when no coverage was recorded, which means unknown, not that nothing matched. Call it after plan_record_cart to check your own work before telling the user the cart is ready.",
+				"Compare the week's shopping list against the products recorded in its cart, using the coverage you passed to plan_record_cart. Returns matched items (each with its purchase: the whole packages bought and required-vs-bought comparisons in g/ml/st — a negative diff is a SHORTFALL, buy more), unmatched items (ingredients nothing was bought for — fix these) and extra products. hasCoverage is false when no coverage was recorded, which means unknown, not that nothing matched. Call it after plan_record_cart to check your own work before telling the user the cart is ready.",
 			promptSnippet: "plan_cart_diff(week?): check the cart covers the week's shopping list",
 			parameters: Type.Object({ week: WEEK_PARAM }),
 			execute: (_id, params) =>

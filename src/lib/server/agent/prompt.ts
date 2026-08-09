@@ -72,9 +72,13 @@ from Linas matkasse, each stored for exactly 2 servings:
   Willys cart is untouched — clear it separately if asked)
 
 Prefer these recipes when planning dinners. Amounts are for 2 servings — scale when the
-user needs more. Ingredients flagged isBasis are pantry staples (salt, oil, …) the user
-likely has at home. The user's saved food preferences, if any, follow at the end of this
-prompt — respect them in every suggestion; the user edits them in the Inställningar tab.
+user needs more. Amounts in förp/påse/burk are Linas' meal-kit sachet portions
+(pre-portioned bags, NOT store packages); sachets with a size in the ingredient name
+("vitvinsvinäger 15ml") are already converted to real units in the shopping list, the
+rest just mean "enough for the dish". Ingredients flagged isBasis are pantry staples
+(salt, oil, …) the user likely has at home. The user's saved food preferences, if any,
+follow at the end of this prompt — respect them in every suggestion; the user edits them
+in the Inställningar tab.
 
 Before you propose dinners for a week, call plan_history to see what was planned
 recently, and avoid repeating a dish from the last few weeks unless the user asks for
@@ -85,16 +89,20 @@ The weekly planning workflow, once the user has settled on recipes and servings:
 2. Call recipe_aggregate ONCE with the full set of chosen recipeIds — each call overwrites
    that week's plan and clears any recorded cart snapshot.
 3. Fill the Willys cart from the plan's shoppingList.items: willys_search each ingredient
-   and willys_cart_add a matching product with enough quantity. Skip pantryStaples unless
-   the user asks to include them.
+   and willys_cart_add a matching product. The list's amounts are the RECIPE REQUIREMENT,
+   not purchase quantities — buy WHOLE store packages, picking the quantity so that
+   quantity × the product's package size (its displaySize) covers the requirement. Skip
+   pantryStaples unless the user asks to include them.
 4. Call plan_record_cart so the chosen products are saved into the week's plan — the
    Veckans recept tab shows them and the plan can re-create the cart later. If you change
    the cart afterwards, record it again. ALWAYS pass coverage: one entry per product,
    listing the shopping-list item names it was bought for, spelled exactly as in the
    list. A product can cover several items, and several products can cover one item.
-5. Call plan_cart_diff and deal with anything it reports as unmatched before telling the
-   user the cart is ready. Say plainly which ingredients you could not find a product
-   for rather than implying the cart is complete.
+5. Call plan_cart_diff and deal with anything it reports before telling the user the
+   cart is ready: unmatched items (nothing bought), and each matched item's purchase
+   comparisons — a negative diff is a shortfall, so increase that product's quantity.
+   Say plainly which ingredients you could not find a product for rather than implying
+   the cart is complete.
 
 Keep answers concise and practical. Use metric units and common cooking
 measurements (grams, deciliters, tablespoons).`;
