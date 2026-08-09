@@ -9,6 +9,7 @@
 	import PlanStatusBar from './PlanStatusBar.svelte';
 	import ShoppingListSection from './ShoppingListSection.svelte';
 	import CartSnapshotSection from './CartSnapshotSection.svelte';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { buildCoverageDiff } from '$lib/plans/coverage';
 	import type { ItemPurchase } from '$lib/plans/purchase';
 
@@ -20,7 +21,7 @@
 	/** Whole-package purchases keyed by shopping-list item name, for the
 	 * Inköpslista only — pantry staples are never presented as purchases. */
 	const purchasesByItem = $derived.by(() => {
-		const byItem = new Map<string, ItemPurchase>();
+		const byItem = new SvelteMap<string, ItemPurchase>();
 		if (coverageDiff?.hasCoverage) {
 			for (const match of coverageDiff.matched) byItem.set(match.name, match.purchase);
 		}

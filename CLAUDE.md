@@ -137,6 +137,17 @@ a clear "credentials missing" error.
   before the field existed and backfilled to `[]` by `load()`), never
   "nothing matched" — do not render it as an all-unmatched list. Coverage
   naming a product that has left the cart is stale and ignored.
+- Demand vs purchase: the shopping list stores the RECIPE REQUIREMENT in
+  natural units (sachet units — förp/påse/burk — with a size embedded in the
+  ingredient name are converted to ml/g by `aggregate.ts`); what to BUY is
+  always whole packages, derived by `src/lib/plans/purchase.ts` (pure,
+  client-shared like coverage.ts) from the snapshot lines' `displaySize`
+  (weight-priced `_KG` lines are approximate grams, never "N × size").
+  Each `CoverageMatch` carries this as `purchase` — the Veckans recept tab
+  renders it as Behov/Köp/Över/Saknas and `plan_cart_diff` reports it to the
+  agent. Gotcha: a required-vs-bought comparison is emitted ONLY when every
+  covering line declares that dimension — an undeclared pack count or size
+  must produce no comparison, not a fabricated shortfall.
 - `src/lib/server/agent/tools/recipes.ts` + `tools/plans.ts` — native Pi tools
   (`recipe_search`, `recipe_get`, `recipe_ingredients`, `recipe_aggregate` —
   writes the week's plan doc and resets its snapshot — plus `plan_record_cart`,
