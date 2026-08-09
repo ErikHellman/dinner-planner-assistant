@@ -4,11 +4,11 @@ import {
 	createAgentSession,
 	DefaultResourceLoader,
 	getAgentDir,
-	ModelRuntime,
 	SessionManager,
 	type AgentSession
 } from '@earendil-works/pi-coding-agent';
 import { AgentConfigError, getAgentConfig } from './config';
+import { createModelRuntime } from './model-runtime';
 import { buildSystemPrompt } from './prompt';
 import { getWillysClient } from '../willys/shared';
 import { createWillysTools } from './tools/willys';
@@ -58,7 +58,7 @@ async function init(): Promise<AgentBundle> {
 	const cwd = process.cwd();
 	const agentDir = getAgentDir();
 
-	const modelRuntime = await ModelRuntime.create();
+	const modelRuntime = await createModelRuntime();
 	// Vite/SvelteKit load .env themselves, so the key from $env/dynamic/private is
 	// handed to Pi explicitly instead of relying on it being in process.env.
 	await modelRuntime.setRuntimeApiKey(config.provider, config.apiKey);

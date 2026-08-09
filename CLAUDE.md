@@ -76,7 +76,13 @@ a clear "credentials missing" error.
   tools/skills get registered here. Gotcha: verdicts are read at session init
   like everything else in the prompt, so a verdict set mid-chat only applies
   from the next "Ny chatt" — deliberate, since resetting the session on every
-  thumbs-up would discard the conversation.
+  thumbs-up would discard the conversation. `model-runtime.ts` is the ONE way
+  the app builds a Pi `ModelRuntime` (used by session init and the
+  `api/settings/models` catalog route): it registers the custom `berget`
+  provider (Berget AI, OpenAI-compatible, `BERGET_API_KEY`) with a curated
+  list of its tool-capable chat models — context windows are hand-maintained
+  there because Berget's `/v1/models` does not report them — and builds the
+  name-sorted provider/model catalog for the dropdowns.
 - `src/lib/server/agent/tools/willys.ts` — wraps `WillysClient` as native Pi
   tools (`willys_search`, `willys_product`, `willys_cart_view`,
   `willys_cart_add`, `willys_cart_remove`, `willys_cart_clear`). Checkout is
