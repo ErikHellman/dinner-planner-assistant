@@ -15,6 +15,8 @@ export interface RecipeSearchFilters {
 	category?: string;
 	maxTimeMinutes?: number;
 	maxKcal?: number;
+	/** Grams of protein per serving; recipes at or above pass. */
+	minProtein?: number;
 }
 
 export function defaultRecipesDir(): string {
@@ -70,7 +72,7 @@ export class RecipeStore {
 					const haystack = [...doc.categories, doc.mainIngredient ?? ''];
 					if (!haystack.some((c) => foldText(c).includes(category))) return false;
 				}
-				// Recipes with unknown time/kcal are excluded when the corresponding filter is used.
+				// Recipes with unknown time/kcal/protein are excluded when the corresponding filter is used.
 				if (
 					filters.maxTimeMinutes !== undefined &&
 					(doc.cookingTime.max ?? Infinity) > filters.maxTimeMinutes
@@ -80,6 +82,12 @@ export class RecipeStore {
 				if (
 					filters.maxKcal !== undefined &&
 					(doc.nutritionPerServing?.energyKcal ?? Infinity) > filters.maxKcal
+				) {
+					return false;
+				}
+				if (
+					filters.minProtein !== undefined &&
+					(doc.nutritionPerServing?.protein ?? -Infinity) < filters.minProtein
 				) {
 					return false;
 				}
