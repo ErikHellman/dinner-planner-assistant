@@ -125,6 +125,30 @@ describe('search', () => {
 		expect((await store.search({ maxKcal: 600 })).map((h) => h.recipeId)).toEqual([1]);
 		expect(await store.search({ query: 'lax', maxKcal: 500 })).toEqual([]);
 	});
+
+	it('filters by minProtein per serving, alone and combined with maxKcal', async () => {
+		// >= semantics: BOWL (protein 20) is included at exactly 20; SOPPA (no nutrition) never matches.
+		expect((await store.search({ minProtein: 20 })).map((h) => h.recipeId)).toEqual([2, 1]);
+		expect((await store.search({ minProtein: 25 })).map((h) => h.recipeId)).toEqual([1]);
+		expect((await store.search({ maxKcal: 600, minProtein: 25 })).map((h) => h.recipeId)).toEqual([
+			1
+		]);
+		// LAX passes maxKcal 600 but fails minProtein 30 (29.5 g) — filters AND together.
+		expect(await store.search({ maxKcal: 600, minProtein: 30 })).toEqual([]);
+	});
+
+	it('excludes recipes whose protein is null even when other nutrition exists', async () => {
+		const dir = await mkdtemp(path.join(os.tmpdir(), 'recipes-null-protein-'));
+		const NULLPROT = doc({
+			recipeId: 4,
+			name: 'Grönsakssoppa utan proteinvärde',
+			nutritionPerServing: { energyKcal: 400, protein: null, carbs: null, fat: null }
+		});
+		await writeFile(path.join(dir, '4.json'), JSON.stringify(NULLPROT));
+		const local = new RecipeStore(dir);
+		expect((await local.search({ maxKcal: 600 })).map((h) => h.recipeId)).toEqual([4]);
+		expect(await local.search({ minProtein: 10 })).toEqual([]);
+	});
 });
 
 describe('get / ingredients', () => {

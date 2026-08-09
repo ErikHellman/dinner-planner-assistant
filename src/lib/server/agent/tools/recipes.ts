@@ -40,7 +40,7 @@ export function createRecipeTools(
 			description:
 				'Search the local recipe database (~200 kalorisnål dinner recipes from Linas matkasse, each stored for exactly 2 servings). All filters are optional and AND-combined. Returns compact hits: recipeId, name, categories, cooking time, kcal per serving, rating.',
 			promptSnippet:
-				'recipe_search(query?, category?, maxTimeMinutes?, maxKcal?): find dinner recipes',
+				'recipe_search(query?, category?, maxTimeMinutes?, maxKcal?, minProtein?): find dinner recipes',
 			parameters: Type.Object({
 				query: Type.Optional(
 					Type.String({
@@ -54,7 +54,8 @@ export function createRecipeTools(
 					})
 				),
 				maxTimeMinutes: Type.Optional(Type.Number({ description: 'Max cooking time in minutes' })),
-				maxKcal: Type.Optional(Type.Number({ description: 'Max energy per serving in kcal' }))
+				maxKcal: Type.Optional(Type.Number({ description: 'Max energy per serving in kcal' })),
+				minProtein: Type.Optional(Type.Number({ description: 'Min protein per serving in grams' }))
 			}),
 			execute: (_id, params) => guarded(() => store.search(params))
 		}),

@@ -17,7 +17,7 @@ function usage(): number {
 		[
 			'Usage:',
 			'  recipes harvest [--force] [--limit N]',
-			'  recipes search [--query q] [--category c] [--max-time minutes] [--max-kcal kcal]',
+			'  recipes search [--query q] [--category c] [--max-time minutes] [--max-kcal kcal] [--min-protein grams]',
 			'  recipes get <recipeId>',
 			'  recipes ingredients <recipeId...>',
 			'  recipes aggregate <recipeId...> [--servings N] [--week 2026-W30]'
@@ -71,14 +71,18 @@ async function main(argv: string[]): Promise<number> {
 			return 0;
 		}
 		if (command === 'search') {
-			const flags = parseFlags(rest, new Set(['query', 'category', 'max-time', 'max-kcal']));
+			const flags = parseFlags(
+				rest,
+				new Set(['query', 'category', 'max-time', 'max-kcal', 'min-protein'])
+			);
 			if (!flags) return usage();
 			const filters: RecipeSearchFilters = {};
 			if (flags.has('query')) filters.query = String(flags.get('query'));
 			if (flags.has('category')) filters.category = String(flags.get('category'));
 			for (const [flag, key] of [
 				['max-time', 'maxTimeMinutes'],
-				['max-kcal', 'maxKcal']
+				['max-kcal', 'maxKcal'],
+				['min-protein', 'minProtein']
 			] as const) {
 				if (!flags.has(flag)) continue;
 				const value = Number(flags.get(flag));
