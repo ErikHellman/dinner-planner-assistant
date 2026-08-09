@@ -108,6 +108,11 @@ cp .env.example .env
 PI_PROVIDER=anthropic
 PI_MODEL=claude-sonnet-5
 
+# Optional: reasoning effort for models that support it
+# (off|minimal|low|medium|high|xhigh|max). Defaults to medium; unsupported
+# levels are clamped per model.
+PI_REASONING_EFFORT=medium
+
 # API key for the chosen provider — the variable name follows the
 # <PROVIDER>_API_KEY convention (OPENAI_API_KEY for PI_PROVIDER=openai, …)
 ANTHROPIC_API_KEY=sk-ant-…

@@ -1,5 +1,5 @@
 import { apiFetch, messageFor } from '$lib/api/client';
-import type { ModelCatalog, SettingsView } from './types';
+import { REASONING_EFFORTS, type ModelCatalog, type SettingsView } from './types';
 
 /** The editable form. Secret fields start empty and mean "leave as is"; the
  * matching `cleared` flag is the explicit "remove the saved value" signal. */
@@ -9,6 +9,7 @@ interface SettingsForm {
 	dislikesAllergies: string;
 	provider: string;
 	model: string;
+	reasoningEffort: string;
 	apiKey: string;
 	apiKeyCleared: boolean;
 	willysUsername: string;
@@ -23,6 +24,7 @@ function emptyForm(): SettingsForm {
 		dislikesAllergies: '',
 		provider: '',
 		model: '',
+		reasoningEffort: '',
 		apiKey: '',
 		apiKeyCleared: false,
 		willysUsername: '',
@@ -39,6 +41,7 @@ function formFor(view: SettingsView): SettingsForm {
 		dislikesAllergies: view.dislikesAllergies,
 		provider: view.llm.provider ?? '',
 		model: view.llm.model ?? '',
+		reasoningEffort: view.llm.reasoningEffort ?? '',
 		willysUsername: view.willys.username ?? ''
 	};
 }
@@ -62,6 +65,16 @@ export class SettingsStore {
 		)?.models ?? []
 	);
 
+	/** Effort levels the selected model supports. Full list when the model is
+	 * unknown to the catalog (free-text mode, an .env model, or a cached catalog
+	 * predating reasoningLevels) — an unsupported pick is clamped by Pi anyway. */
+	readonly reasoningLevels = $derived.by(() => {
+		const selected = this.models.find(
+			(model) => model.id === (this.form.model || this.view?.llm.effectiveModel)
+		);
+		return selected?.reasoningLevels ?? [...REASONING_EFFORTS];
+	});
+
 	readonly dirty = $derived.by(() => {
 		const view = this.view;
 		if (!view) return false;
@@ -72,6 +85,7 @@ export class SettingsStore {
 			form.dislikesAllergies !== view.dislikesAllergies ||
 			form.provider !== (view.llm.provider ?? '') ||
 			form.model !== (view.llm.model ?? '') ||
+			form.reasoningEffort !== (view.llm.reasoningEffort ?? '') ||
 			form.willysUsername !== (view.willys.username ?? '') ||
 			form.apiKey !== '' ||
 			form.willysPassword !== '' ||
@@ -109,7 +123,7 @@ export class SettingsStore {
 			extraInstructions: form.extraInstructions,
 			foodPreferences: form.foodPreferences,
 			dislikesAllergies: form.dislikesAllergies,
-			llm: { provider: form.provider, model: form.model },
+			llm: { provider: form.provider, model: form.model, reasoningEffort: form.reasoningEffort },
 			willys: { username: form.willysUsername }
 		};
 		if (form.apiKey) (body.llm as Record<string, unknown>).apiKey = form.apiKey;

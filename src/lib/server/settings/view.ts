@@ -1,4 +1,9 @@
-import type { SettingsPatch, SettingsView } from '../../settings/types';
+import {
+	isReasoningEffort,
+	REASONING_EFFORTS,
+	type SettingsPatch,
+	type SettingsView
+} from '../../settings/types';
 import { coreSystemPrompt } from '../agent/prompt';
 import { effectiveAgentConfig, effectiveWillysCredentials, type EnvRecord } from './effective';
 import type { ResolvedSettings } from './store';
@@ -15,8 +20,10 @@ export function toSettingsView(settings: ResolvedSettings, env: EnvRecord): Sett
 		llm: {
 			provider: settings.llm.provider,
 			model: settings.llm.model,
+			reasoningEffort: settings.llm.reasoningEffort,
 			effectiveProvider: llm.provider,
 			effectiveModel: llm.model,
+			effectiveReasoningEffort: llm.reasoningEffort,
 			apiKeyVar: llm.apiKeyVar,
 			apiKeySource: llm.apiKeySource
 		},
@@ -62,6 +69,17 @@ export function parseSettingsPatch(body: unknown): SettingsPatch {
 		patch.llm = {};
 		if (llm.provider !== undefined) patch.llm.provider = text(llm.provider, 'llm.provider');
 		if (llm.model !== undefined) patch.llm.model = text(llm.model, 'llm.model');
+		if (llm.reasoningEffort !== undefined) {
+			// Deliberately model-independent: at save time the model may come from
+			// .env or free text, so per-model narrowing is the UI's and Pi's job.
+			const value = text(llm.reasoningEffort, 'llm.reasoningEffort');
+			if (value !== '' && !isReasoningEffort(value)) {
+				throw new SettingsRequestError(
+					`llm.reasoningEffort must be one of: ${REASONING_EFFORTS.join(', ')}`
+				);
+			}
+			patch.llm.reasoningEffort = value;
+		}
 		if (llm.apiKey !== undefined) patch.llm.apiKey = text(llm.apiKey, 'llm.apiKey');
 	}
 

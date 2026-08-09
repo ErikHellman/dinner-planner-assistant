@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { ReasoningEffort } from '$lib/settings/types';
 	import { settingsStore } from '$lib/settings/settings.svelte';
 	import SecretField from './SecretField.svelte';
 	import SettingsSection from './SettingsSection.svelte';
@@ -7,6 +8,19 @@
 	const view = $derived(store.view);
 	/** No catalog (offline, or Pi could not build it) → free-text ids instead. */
 	const hasCatalog = $derived(store.catalog.providers.length > 0);
+
+	const EFFORT_LABELS: Record<ReasoningEffort, string> = {
+		off: 'Av',
+		minimal: 'Minimal',
+		low: 'Låg',
+		medium: 'Medel',
+		high: 'Hög',
+		xhigh: 'Extra hög',
+		max: 'Max'
+	};
+	const effectiveEffortLabel = $derived(
+		view ? EFFORT_LABELS[view.llm.effectiveReasoningEffort] : EFFORT_LABELS.medium
+	);
 </script>
 
 <SettingsSection
@@ -47,6 +61,19 @@
 				bind:value={store.form.model}
 			/>
 		{/if}
+	</div>
+
+	<div class="row">
+		<label for="reasoning-effort">Resonemangsnivå</label>
+		<!-- Always a select: the value set is a fixed enum, so there is no
+		     free-text fallback like for provider/model. Options follow what the
+		     selected model supports; a lone "Av" means it cannot reason. -->
+		<select id="reasoning-effort" bind:value={store.form.reasoningEffort}>
+			<option value="">Från .env ({effectiveEffortLabel})</option>
+			{#each store.reasoningLevels as level (level)}
+				<option value={level}>{EFFORT_LABELS[level]}</option>
+			{/each}
+		</select>
 	</div>
 
 	{#if view}

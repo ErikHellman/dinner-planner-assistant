@@ -9,7 +9,12 @@ export class SettingsStoreError extends Error {}
 /** The settings document with its secrets decrypted. Never serialise this to
  * the client — the API returns `SettingsView` instead. */
 export interface ResolvedSettings extends Omit<Settings, 'llm' | 'willys'> {
-	llm: { provider: string | null; model: string | null; apiKey: string | null };
+	llm: {
+		provider: string | null;
+		model: string | null;
+		reasoningEffort: string | null;
+		apiKey: string | null;
+	};
 	willys: { username: string | null; password: string | null };
 	/** Set when a stored secret could not be decrypted (key/file mismatch);
 	 * the affected secrets read as null so the app still starts. */
@@ -26,7 +31,7 @@ export function defaultSettings(): ResolvedSettings {
 		extraInstructions: '',
 		foodPreferences: '',
 		dislikesAllergies: '',
-		llm: { provider: null, model: null, apiKey: null },
+		llm: { provider: null, model: null, reasoningEffort: null, apiKey: null },
 		willys: { username: null, password: null },
 		updatedAt: '',
 		secretError: null
@@ -112,6 +117,10 @@ export class SettingsStore {
 				provider:
 					patch.llm?.provider === undefined ? current.llm.provider : normalize(patch.llm.provider),
 				model: patch.llm?.model === undefined ? current.llm.model : normalize(patch.llm.model),
+				reasoningEffort:
+					patch.llm?.reasoningEffort === undefined
+						? current.llm.reasoningEffort
+						: normalize(patch.llm.reasoningEffort),
 				apiKey: secret(patch.llm?.apiKey, current.llm.apiKey)
 			},
 			willys: {
@@ -132,7 +141,9 @@ export class SettingsStore {
 	async #decrypt(stored: Settings): Promise<ResolvedSettings> {
 		const resolved: ResolvedSettings = {
 			...stored,
-			llm: { ...stored.llm, apiKey: null },
+			// A document written before reasoningEffort existed has no key at all;
+			// coerce to null so `string | null` consumers never see undefined.
+			llm: { ...stored.llm, reasoningEffort: stored.llm.reasoningEffort ?? null, apiKey: null },
 			willys: { ...stored.willys, password: null },
 			secretError: null
 		};

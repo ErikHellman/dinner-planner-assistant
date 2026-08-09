@@ -18,8 +18,20 @@ import { PlanStore } from '../plans/store';
 import { createPlanTools } from './tools/plans';
 import { getSettingsSnapshot } from '../settings/shared';
 import { VerdictStore } from '../verdicts/store';
+import { REASONING_EFFORTS, type ReasoningEffort } from '../../settings/types';
 
 const SESSIONS_DIR = path.resolve(process.cwd(), 'data/sessions');
+
+// Pi does not re-export its ThinkingLevel type (pi-agent-core is nested under
+// pi-coding-agent/node_modules), so the app declares REASONING_EFFORTS itself.
+// These two assignments stop compiling if either union drifts from the other.
+type PiThinkingLevel = NonNullable<
+	NonNullable<Parameters<typeof createAgentSession>[0]>['thinkingLevel']
+>;
+const appLevelsToPi: readonly PiThinkingLevel[] = REASONING_EFFORTS;
+const piLevelsToApp: readonly ReasoningEffort[] = [] as PiThinkingLevel[];
+void appLevelsToPi;
+void piLevelsToApp;
 
 export interface AgentBundle {
 	session: AgentSession;
@@ -110,6 +122,12 @@ async function init(): Promise<AgentBundle> {
 		cwd,
 		modelRuntime,
 		model,
+		// Explicit, so the level never falls back to the machine-global
+		// ~/.pi/agent/settings.json. Pi clamps it to what the model supports.
+		// Changes ride the settings-save -> resetAgent() path like the prompt;
+		// session.setThinkingLevel() is avoided because it writes Pi's global
+		// settings file as a side effect.
+		thinkingLevel: config.reasoningEffort,
 		noTools: 'builtin',
 		customTools: [
 			...createWillysTools(willys),

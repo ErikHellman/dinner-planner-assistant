@@ -2,6 +2,29 @@
 export type SettingsSource = 'settings' | 'env' | 'none';
 
 /**
+ * Pi's thinking levels, declared here because the SDK does not re-export the
+ * type (pi-agent-core lives nested under pi-coding-agent/node_modules). A
+ * compile-time assertion in `src/lib/server/agent/session.ts` keeps this list
+ * in sync with the SDK. 'off' still sends Berget's `reasoning_effort: "none"`
+ * for models mapped that way — see agent/model-runtime.ts.
+ */
+export const REASONING_EFFORTS = [
+	'off',
+	'minimal',
+	'low',
+	'medium',
+	'high',
+	'xhigh',
+	'max'
+] as const;
+
+export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
+
+export function isReasoningEffort(value: unknown): value is ReasoningEffort {
+	return (REASONING_EFFORTS as readonly unknown[]).includes(value);
+}
+
+/**
  * The settings document, persisted as data/settings.json.
  * `llm.apiKey` and `willys.password` are stored ENCRYPTED (see
  * `src/lib/server/settings/secrets.ts`) and never leave the server; the client
@@ -19,6 +42,9 @@ export interface Settings {
 	llm: {
 		provider: string | null;
 		model: string | null;
+		/** Typed string, not ReasoningEffort: a hand-edited file may hold anything;
+		 * validation happens at the PUT boundary and again in effective.ts. */
+		reasoningEffort: string | null;
 		/** Encrypted blob, not the key itself. */
 		apiKey: string | null;
 	};
@@ -36,7 +62,12 @@ export interface SettingsPatch {
 	extraInstructions?: string;
 	foodPreferences?: string;
 	dislikesAllergies?: string;
-	llm?: { provider?: string | null; model?: string | null; apiKey?: string };
+	llm?: {
+		provider?: string | null;
+		model?: string | null;
+		reasoningEffort?: string | null;
+		apiKey?: string;
+	};
 	willys?: { username?: string | null; password?: string };
 }
 
@@ -49,9 +80,11 @@ export interface SettingsView {
 		/** Value stored in settings (null = falling back to .env). */
 		provider: string | null;
 		model: string | null;
+		reasoningEffort: string | null;
 		/** Actually in use after the env fallback. */
 		effectiveProvider: string;
 		effectiveModel: string;
+		effectiveReasoningEffort: ReasoningEffort;
 		/** Env var the key would come from, e.g. ANTHROPIC_API_KEY. */
 		apiKeyVar: string;
 		apiKeySource: SettingsSource;
@@ -75,6 +108,8 @@ export interface ModelCatalog {
 	providers: {
 		id: string;
 		name: string;
-		models: { id: string; name: string }[];
+		/** `reasoningLevels` is what the model supports — `['off']` alone means
+		 * the model cannot reason and the effort setting does not apply to it. */
+		models: { id: string; name: string; reasoningLevels: ReasoningEffort[] }[];
 	}[];
 }

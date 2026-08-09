@@ -24,8 +24,32 @@ describe('load', () => {
 	it('returns defaults when no file exists', async () => {
 		const settings = await store.load();
 		expect(settings.foodPreferences).toBe('');
-		expect(settings.llm).toEqual({ provider: null, model: null, apiKey: null });
+		expect(settings.llm).toEqual({
+			provider: null,
+			model: null,
+			reasoningEffort: null,
+			apiKey: null
+		});
 		expect(settings.willys).toEqual({ username: null, password: null });
+	});
+
+	it('loads a pre-reasoning-effort document as unset', async () => {
+		// A settings.json written before the field existed has no key at all;
+		// it must read as null, never undefined.
+		await writeFile(
+			path.join(dir, 'settings.json'),
+			JSON.stringify({
+				version: 1,
+				extraInstructions: '',
+				foodPreferences: '',
+				dislikesAllergies: '',
+				llm: { provider: 'anthropic', model: null, apiKey: null },
+				willys: { username: null, password: null },
+				updatedAt: '2026-01-01T00:00:00.000Z'
+			})
+		);
+		const settings = await store.load();
+		expect(settings.llm.reasoningEffort).toBeNull();
 	});
 
 	it('throws on invalid JSON', async () => {
@@ -53,7 +77,12 @@ describe('save', () => {
 			foodPreferences: 'gillar starkt',
 			dislikesAllergies: 'nötter',
 			extraInstructions: 'var kortfattad',
-			llm: { provider: 'anthropic', model: 'claude-sonnet-5', apiKey: 'sk-test' },
+			llm: {
+				provider: 'anthropic',
+				model: 'claude-sonnet-5',
+				reasoningEffort: 'high',
+				apiKey: 'sk-test'
+			},
 			willys: { username: '199001011234', password: 'hemligt' }
 		});
 		const settings = await newStore().load();
@@ -63,6 +92,7 @@ describe('save', () => {
 		expect(settings.llm).toEqual({
 			provider: 'anthropic',
 			model: 'claude-sonnet-5',
+			reasoningEffort: 'high',
 			apiKey: 'sk-test'
 		});
 		expect(settings.willys).toEqual({ username: '199001011234', password: 'hemligt' });
@@ -87,6 +117,12 @@ describe('save', () => {
 		const settings = await store.save({ llm: { provider: '  ' }, willys: { username: null } });
 		expect(settings.llm.provider).toBeNull();
 		expect(settings.willys.username).toBeNull();
+	});
+
+	it('keeps the reasoning effort when absent and clears it on blank', async () => {
+		await store.save({ llm: { reasoningEffort: 'high' } });
+		expect((await store.save({ foodPreferences: 'fisk' })).llm.reasoningEffort).toBe('high');
+		expect((await store.save({ llm: { reasoningEffort: '  ' } })).llm.reasoningEffort).toBeNull();
 	});
 
 	it('leaves untouched fields alone', async () => {

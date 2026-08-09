@@ -27,6 +27,7 @@ describe('effectiveAgentConfig', () => {
 		expect(effectiveAgentConfig(settings(), {})).toEqual({
 			provider: 'anthropic',
 			model: 'claude-sonnet-5',
+			reasoningEffort: 'medium',
 			apiKey: null,
 			apiKeyVar: 'ANTHROPIC_API_KEY',
 			apiKeySource: 'none'
@@ -38,12 +39,20 @@ describe('effectiveAgentConfig', () => {
 
 	it('prefers settings over env', () => {
 		const config = effectiveAgentConfig(
-			settings({ llm: { provider: 'openai', model: 'gpt-5', apiKey: 'sk-settings' } }),
-			{ PI_PROVIDER: 'anthropic', PI_MODEL: 'claude-sonnet-5', OPENAI_API_KEY: 'sk-env' }
+			settings({
+				llm: { provider: 'openai', model: 'gpt-5', reasoningEffort: 'high', apiKey: 'sk-settings' }
+			}),
+			{
+				PI_PROVIDER: 'anthropic',
+				PI_MODEL: 'claude-sonnet-5',
+				PI_REASONING_EFFORT: 'low',
+				OPENAI_API_KEY: 'sk-env'
+			}
 		);
 		expect(config).toEqual({
 			provider: 'openai',
 			model: 'gpt-5',
+			reasoningEffort: 'high',
 			apiKey: 'sk-settings',
 			apiKeyVar: 'OPENAI_API_KEY',
 			apiKeySource: 'settings'
@@ -52,10 +61,27 @@ describe('effectiveAgentConfig', () => {
 
 	it('reads the key for the provider chosen in settings, not the env provider', () => {
 		const config = effectiveAgentConfig(
-			settings({ llm: { provider: 'openai', model: null, apiKey: null } }),
+			settings({ llm: { provider: 'openai', model: null, reasoningEffort: null, apiKey: null } }),
 			{ PI_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'sk-ant', OPENAI_API_KEY: 'sk-openai' }
 		);
 		expect(config.apiKey).toBe('sk-openai');
+	});
+
+	it('falls back to PI_REASONING_EFFORT, then to medium', () => {
+		expect(effectiveAgentConfig(settings(), {}).reasoningEffort).toBe('medium');
+		expect(effectiveAgentConfig(settings(), { PI_REASONING_EFFORT: 'low' }).reasoningEffort).toBe(
+			'low'
+		);
+	});
+
+	it('ignores an invalid reasoning effort and uses the default', () => {
+		expect(effectiveAgentConfig(settings(), { PI_REASONING_EFFORT: 'turbo' }).reasoningEffort).toBe(
+			'medium'
+		);
+		const stored = settings({
+			llm: { provider: null, model: null, reasoningEffort: 'turbo', apiKey: null }
+		});
+		expect(effectiveAgentConfig(stored, {}).reasoningEffort).toBe('medium');
 	});
 });
 
