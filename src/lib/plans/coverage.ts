@@ -1,11 +1,15 @@
 import type { NormalizedCartLine } from '../server/willys/types';
 import type { WeeklyPlan } from './types';
+import { summarizePurchase, type ItemPurchase } from './purchase';
 
 /** One shopping-list item and the products bought for it. */
 export interface CoverageMatch {
 	/** The item name as spelled in the shopping list. */
 	name: string;
 	productIds: string[];
+	/** Whole packages bought for the item, and required-vs-bought comparisons
+	 * where the units allow them — see summarizePurchase. */
+	purchase: ItemPurchase;
 }
 
 export interface CoverageDiff {
@@ -67,7 +71,10 @@ export function buildCoverageDiff(plan: WeeklyPlan): CoverageDiff {
 	for (const item of plan.shoppingList.items) {
 		const productIds = productsByItem.get(key(item.name));
 		if (productIds) {
-			matched.push({ name: item.name, productIds });
+			const coveringLines = productIds
+				.map((id) => linesById.get(id))
+				.filter((l): l is NormalizedCartLine => l !== undefined);
+			matched.push({ name: item.name, productIds, purchase: summarizePurchase(item, coveringLines) });
 		} else {
 			unmatched.push(item.name);
 		}

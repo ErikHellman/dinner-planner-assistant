@@ -22,14 +22,15 @@ function line(productId: string, name: string): NormalizedCartLine {
 	};
 }
 
-function item(name: string) {
-	return { name, amounts: [], toTaste: false, recipeIds: [1] };
+function item(name: string, amounts: { value: number; unit: string | null; display: string }[]) {
+	return { name, amounts, toTaste: false, recipeIds: [1] };
 }
 
 function plan(overrides: {
 	items?: string[];
 	pantryStaples?: string[];
 	snapshot?: Partial<WillysCartSnapshot> | null;
+	itemAmounts?: Record<string, { value: number; unit: string | null; display: string }[]>;
 }): WeeklyPlan {
 	const snapshot = overrides.snapshot;
 	return {
@@ -39,8 +40,8 @@ function plan(overrides: {
 		status: 'new',
 		recipes: [{ recipeId: 1, name: 'Lax', cooked: false }],
 		shoppingList: {
-			items: (overrides.items ?? []).map(item),
-			pantryStaples: (overrides.pantryStaples ?? []).map(item)
+			items: (overrides.items ?? []).map((name) => item(name, overrides.itemAmounts?.[name] ?? [])),
+			pantryStaples: (overrides.pantryStaples ?? []).map((name) => item(name, []))
 		},
 		willysCart:
 			snapshot === null || snapshot === undefined
@@ -91,7 +92,7 @@ describe('buildCoverageDiff', () => {
 		);
 
 		expect(diff.hasCoverage).toBe(true);
-		expect(diff.matched).toEqual([
+		expect(diff.matched.map(({ name, productIds }) => ({ name, productIds }))).toEqual([
 			{ name: 'potatis', productIds: ['1_ST'] },
 			{ name: 'tomat', productIds: ['2_ST'] }
 		]);
@@ -124,7 +125,7 @@ describe('buildCoverageDiff', () => {
 			})
 		);
 
-		expect(diff.matched).toEqual([
+		expect(diff.matched.map(({ name, productIds }) => ({ name, productIds }))).toEqual([
 			{ name: 'tomat', productIds: ['1_ST'] },
 			{ name: 'gurka', productIds: ['1_ST'] }
 		]);
@@ -145,7 +146,9 @@ describe('buildCoverageDiff', () => {
 			})
 		);
 
-		expect(diff.matched).toEqual([{ name: 'potatis', productIds: ['1_ST', '2_ST'] }]);
+		expect(diff.matched.map(({ name, productIds }) => ({ name, productIds }))).toEqual([
+			{ name: 'potatis', productIds: ['1_ST', '2_ST'] }
+		]);
 	});
 
 	it('ignores coverage for a product no longer in the cart, so its items stay unmatched', () => {
@@ -179,7 +182,9 @@ describe('buildCoverageDiff', () => {
 		);
 
 		expect(diff.unmatched).toEqual([]);
-		expect(diff.matched).toEqual([{ name: 'potatis', productIds: ['1_ST'] }]);
+		expect(diff.matched.map(({ name, productIds }) => ({ name, productIds }))).toEqual([
+			{ name: 'potatis', productIds: ['1_ST'] }
+		]);
 		// The product IS referenced by coverage, so it is not an unexplained extra.
 		expect(diff.extra).toEqual([]);
 	});
@@ -214,6 +219,30 @@ describe('buildCoverageDiff', () => {
 		expect(diff.matched.map((m) => m.name)).toEqual(['potatis']);
 	});
 
+	it('attaches a purchase summary to every match', () => {
+		const diff = buildCoverageDiff(
+			plan({
+				items: ['torskfilé'],
+				snapshot: {
+					lines: [{ ...line('1_ST', 'Torskfilé Fryst'), quantity: 2, displaySize: '400g' }],
+					coverage: [{ productId: '1_ST', covers: ['torskfilé'] }]
+				},
+				itemAmounts: { torskfilé: [{ value: 600, unit: 'g', display: '600 g' }] }
+			})
+		);
+
+		expect(diff.matched).toEqual([
+			{
+				name: 'torskfilé',
+				productIds: ['1_ST'],
+				purchase: {
+					lines: [{ productId: '1_ST', name: 'Torskfilé Fryst', label: '2 × 400g' }],
+					comparisons: [{ unit: 'g', required: 600, bought: 800, diff: 200, approximate: false }]
+				}
+			}
+		]);
+	});
+
 	it('compares names case- and whitespace-insensitively', () => {
 		const diff = buildCoverageDiff(
 			plan({
@@ -226,6 +255,8 @@ describe('buildCoverageDiff', () => {
 		);
 
 		expect(diff.unmatched).toEqual([]);
-		expect(diff.matched).toEqual([{ name: 'Dijonsenap', productIds: ['1_ST'] }]);
+		expect(diff.matched.map(({ name, productIds }) => ({ name, productIds }))).toEqual([
+			{ name: 'Dijonsenap', productIds: ['1_ST'] }
+		]);
 	});
 });
