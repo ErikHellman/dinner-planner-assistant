@@ -246,7 +246,7 @@ into Let's Encrypt rate limits.
 
 ```sh
 npm run recipes -- harvest [--force] [--limit N]
-npm run recipes -- search [--query q] [--category c] [--max-time 30] [--max-kcal 600]
+npm run recipes -- search [--query q] [--category c] [--max-time 30] [--max-kcal 600] [--min-protein 30]
 npm run recipes -- get <recipeId>
 npm run recipes -- ingredients <recipeId...>
 npm run recipes -- aggregate <recipeId...> --servings 4 --week 2026-W30
