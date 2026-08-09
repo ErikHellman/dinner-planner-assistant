@@ -9,10 +9,24 @@
 	import PlanStatusBar from './PlanStatusBar.svelte';
 	import ShoppingListSection from './ShoppingListSection.svelte';
 	import CartSnapshotSection from './CartSnapshotSection.svelte';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { buildCoverageDiff } from '$lib/plans/coverage';
+	import type { ItemPurchase } from '$lib/plans/purchase';
 
 	const store = planViewStore;
 	const plan = $derived(store.plan);
+
+	const coverageDiff = $derived(plan?.willysCart ? buildCoverageDiff(plan) : null);
+
+	/** Whole-package purchases keyed by shopping-list item name, for the
+	 * Inköpslista only — pantry staples are never presented as purchases. */
+	const purchasesByItem = $derived.by(() => {
+		const byItem = new SvelteMap<string, ItemPurchase>();
+		if (coverageDiff?.hasCoverage) {
+			for (const match of coverageDiff.matched) byItem.set(match.name, match.purchase);
+		}
+		return byItem;
+	});
 
 	const generatedAt = new Intl.DateTimeFormat('sv-SE', {
 		dateStyle: 'medium',
@@ -91,7 +105,12 @@
 					{/each}
 				</div>
 
-				<ShoppingListSection title="Inköpslista" items={plan.shoppingList.items} {ordinals} />
+				<ShoppingListSection
+					title="Inköpslista"
+					items={plan.shoppingList.items}
+					{ordinals}
+					purchases={purchasesByItem}
+				/>
 
 				{#if plan.shoppingList.pantryStaples.length > 0}
 					<ShoppingListSection
@@ -102,8 +121,8 @@
 					/>
 				{/if}
 
-				{#if plan.willysCart}
-					<CartSnapshotSection snapshot={plan.willysCart} diff={buildCoverageDiff(plan)} />
+				{#if plan.willysCart && coverageDiff}
+					<CartSnapshotSection snapshot={plan.willysCart} diff={coverageDiff} />
 				{:else}
 					<Banner variant="info">
 						Inga Willys-produkter är registrerade för den här veckan ännu. Be assistenten fylla

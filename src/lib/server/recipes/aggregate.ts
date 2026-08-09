@@ -55,6 +55,35 @@ const VOLUME_DISPLAY: readonly { unit: string; ml: number }[] = [
 	{ unit: 'krm', ml: 1 }
 ];
 
+/** Folded Linas meal-kit sachet units — package counts, not cooking measures. */
+const SACHET_UNITS = new Set(['forp', 'pase', 'burk']);
+
+/**
+ * A real size embedded in a sachet ingredient's name, e.g. "vitvinsvinäger 15ml"
+ * or "räkor (300g)". The lookahead (not \b, which is ASCII-only and would split
+ * "lök" after the l) keeps percentages and digits-in-words from parsing as sizes.
+ */
+const SIZE_IN_NAME = /(\d+(?:[.,]\d+)?)\s*(ml|cl|dl|l|g|kg)(?![%\p{L}\d])/iu;
+
+const SIZE_TO_CANONICAL: Record<string, { kind: 'volume' | 'mass'; factor: number }> = {
+	ml: { kind: 'volume', factor: 1 },
+	cl: { kind: 'volume', factor: 10 },
+	dl: { kind: 'volume', factor: 100 },
+	l: { kind: 'volume', factor: 1000 },
+	g: { kind: 'mass', factor: 1 },
+	kg: { kind: 'mass', factor: 1000 }
+};
+
+/** "vitvinsvinäger 15ml" -> 15 ml as canonical volume/mass, null when unsized. */
+function embeddedSachetSize(name: string): { kind: 'volume' | 'mass'; amount: number } | null {
+	const match = SIZE_IN_NAME.exec(name);
+	if (!match) return null;
+	const value = Number(match[1].replace(',', '.'));
+	if (!Number.isFinite(value) || value <= 0) return null;
+	const canonical = SIZE_TO_CANONICAL[match[2].toLowerCase()];
+	return { kind: canonical.kind, amount: value * canonical.factor };
+}
+
 function assertValidServings(servings: number): void {
 	if (!Number.isInteger(servings) || servings < 1) {
 		throw new RecipeAggregateError(`servings must be a positive integer, got ${servings}`);
@@ -89,8 +118,11 @@ interface Group {
 /**
  * Aggregate ingredient lists (as returned by RecipeStore.ingredients, 2 servings each)
  * into shopping-list items scaled to `servings`. Deterministic; volume units merge in ml,
- * every other unit sums only with itself. Groups where every occurrence is a pantry
- * staple (isBasis) end up in pantryStaples, everything else in items.
+ * every other unit sums only with itself. Sachet units (förp/påse/burk) whose name embeds
+ * a real size ("vitvinsvinäger 15ml", "räkor (300g)") convert into the ml or gram bucket —
+ * the meal-kit package count is meaningless for shopping, the contents are the demand.
+ * Groups where every occurrence is a pantry staple (isBasis) end up in pantryStaples,
+ * everything else in items.
  */
 export function aggregateIngredients(
 	lists: RecipeIngredientList[],
@@ -124,8 +156,18 @@ export function aggregateIngredients(
 			const scaled = ingredient.amount * scale;
 			const foldedUnit = ingredient.unit === null ? null : foldText(ingredient.unit);
 			const mlPerUnit = foldedUnit === null ? undefined : ML_PER_UNIT.get(foldedUnit);
+			const sachetSize =
+				foldedUnit !== null && SACHET_UNITS.has(foldedUnit)
+					? embeddedSachetSize(ingredient.name)
+					: null;
 			if (mlPerUnit !== undefined) {
 				group.volumeMl = (group.volumeMl ?? 0) + scaled * mlPerUnit;
+			} else if (sachetSize?.kind === 'volume') {
+				group.volumeMl = (group.volumeMl ?? 0) + scaled * sachetSize.amount;
+			} else if (sachetSize?.kind === 'mass') {
+				const grams = group.units.get('g');
+				if (grams) grams.total += scaled * sachetSize.amount;
+				else group.units.set('g', { unit: 'g', total: scaled * sachetSize.amount });
 			} else {
 				// A null unit is keyed as '' — safe because normalize.ts collapses
 				// empty-string units to null before data reaches disk, so '' never

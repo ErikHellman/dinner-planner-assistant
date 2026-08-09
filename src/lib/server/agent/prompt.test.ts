@@ -16,6 +16,13 @@ describe('coreSystemPrompt', () => {
 		expect(prompt).toContain('plan_history');
 		expect(prompt).toContain('avoid repeating a dish');
 	});
+
+	it('separates recipe requirements from whole-package purchases', () => {
+		const prompt = coreSystemPrompt(NOW);
+		expect(prompt).toContain('meal-kit sachet');
+		expect(prompt).toContain('WHOLE store packages');
+		expect(prompt).toContain('shortfall');
+	});
 });
 
 describe('buildSystemPrompt', () => {
