@@ -201,38 +201,64 @@ Let's Encrypt certificate automatically — there is no certbot or manual
 renewal. The app container itself stays HTTP on the internal network
 (published on loopback only).
 
-Manual steps, assuming the hostname `dinnerplan.hellman.io`:
+The setup is aimed at a **LAN-only deployment**: the host keeps a private
+address and is never exposed to the internet, yet still serves a
+publicly-trusted certificate. That works because Caddy uses the ACME
+**DNS-01** challenge — Let's Encrypt validates by reading a TXT record from
+your DNS provider instead of connecting to the server, so all traffic is
+outbound and ports 80/443 stay closed on the router.
 
-1. **DNS**: create an A record (and AAAA for IPv6) for `dinnerplan.hellman.io`
-   pointing at the server's public IP.
-2. **Ports**: open/forward **80 and 443** to the Docker host. Port 80 must be
-   reachable from the internet — Let's Encrypt's HTTP challenge and the
-   HTTP→HTTPS redirect both use it.
+DNS-01 needs a provider API token, and the provider module must be compiled
+into Caddy (`Dockerfile.caddy`). The repo is wired for
+[DNSimple](https://dnsimple.com); for another provider, swap the module in
+`Dockerfile.caddy` for the matching [caddy-dns](https://github.com/caddy-dns)
+one and adjust the `tls` block in `Caddyfile`.
+
+Manual steps, assuming the hostname `dinnerplan.hellman.cloud`:
+
+1. **DNS**: create an A record (and AAAA for IPv6) for
+   `dinnerplan.hellman.cloud` pointing at the Docker host. A private address
+   such as `192.168.1.139` is fine — with DNS-01 nothing needs to reach it
+   from outside. Prefer a **static** address; a SLAAC privacy IPv6 rotates
+   and will silently stop resolving.
+2. **Ports**: do **not** forward 80/443 on the router. Caddy publishes them on
+   the LAN only — port 80 just serves the HTTP→HTTPS redirect.
 3. **Hostname**: `Caddyfile` in the repo root is preconfigured for
-   `dinnerplan.hellman.io`; edit the site address if you deploy under another
-   name.
-4. **ORIGIN**: add `ORIGIN=https://dinnerplan.hellman.io` to `.env`. Without
-   it the UI loads but every save fails (CSRF).
-5. **Auth** (strongly recommended): the app has no login of its own, and
-   exposing it publicly lets anyone chat on your LLM credits and edit your
-   cart. Generate a hash with `docker run --rm -it caddy:2 caddy
-hash-password` and uncomment the `basic_auth` block in `Caddyfile`.
-6. Start everything:
+   `dinnerplan.hellman.cloud`; edit the site address if you deploy under
+   another name.
+4. **DNS token**: create a DNSimple access token with write access to the zone
+   and put it in `.env` as `DNSIMPLE_API_ACCESS_TOKEN`. An *account* token
+   needs nothing else; a *user* token also needs `DNSIMPLE_ACCOUNT_ID`.
+5. **ORIGIN**: add `ORIGIN=https://dinnerplan.hellman.cloud` to `.env`. It must
+   match the URL exactly — without it the UI loads but every save fails
+   (CSRF).
+6. **Auth** (recommended): the app has no login of its own, so anyone on the
+   network can chat on your LLM credits and edit your cart. Generate a hash
+   with `docker run --rm -it caddy:2 caddy hash-password` and uncomment the
+   `basic_auth` block in `Caddyfile`.
+7. Start everything:
 
    ```sh
-   docker compose --profile https up -d
+   docker compose --profile https up -d --build
    ```
 
    (Without `--profile https` the compose file behaves as before: app only,
    plain HTTP on localhost.)
 
-7. Verify: `curl -I https://dinnerplan.hellman.io/api/health`. First
-   certificate issuance takes a few seconds after startup; check `docker
-compose logs caddy` if it does not come up.
+8. Verify: `curl -I https://dinnerplan.hellman.cloud/api/health`. The first
+   issuance takes longer than HTTP-01 — Caddy waits for the TXT record to
+   propagate, typically under a minute. Watch it with `docker compose
+--profile https logs -f caddy`.
 
 Certificates and the ACME account are stored in the `caddy_data` named volume
 and survive restarts and rebuilds — do not delete it casually, or you may run
 into Let's Encrypt rate limits.
+
+Note that the hostname appears in public [Certificate
+Transparency](https://certificate.transparency.dev) logs. If you would rather
+not publish it, issue a wildcard instead: use `*.hellman.cloud` as the site
+address in `Caddyfile` (wildcards are DNS-01 only, which you are already
+using).
 
 ## Commands
 

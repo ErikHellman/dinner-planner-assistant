@@ -2,11 +2,28 @@
 # (docker compose --profile https up -d). Caddy obtains and renews the
 # Let's Encrypt certificate automatically; HTTP redirects to HTTPS.
 #
+# This deployment is LAN-ONLY: the hostname resolves to a private address and
+# ports 80/443 are NOT forwarded from the router. That rules out the usual
+# HTTP-01 challenge (Let's Encrypt cannot connect to a 192.168.x.x address),
+# so the tls block below uses the DNS-01 challenge instead — Caddy proves
+# domain control by writing a TXT record through the DNSimple API, talking
+# only OUTBOUND. See DNSIMPLE_API_ACCESS_TOKEN in .env.example.
+#
 # Keep ORIGIN in .env in sync with this hostname or SvelteKit's CSRF
 # protection rejects every mutating request.
-dinnerplan.hellman.io {
-	# The app has NO authentication of its own. Strongly consider enabling
-	# basic auth before exposing it to the internet — generate the hash with:
+dinnerplan.hellman.cloud {
+	tls {
+		dns dnsimple {
+			api_access_token {env.DNSIMPLE_API_ACCESS_TOKEN}
+			# Only needed for a DNSimple *user* token; account tokens
+			# carry their own account. Harmless when left empty.
+			account_id {env.DNSIMPLE_ACCOUNT_ID}
+		}
+	}
+
+	# The app has NO authentication of its own. On a trusted home network
+	# that may be fine; anyone who can reach the LAN can chat on your LLM
+	# credits and edit your cart. To require a password, generate a hash:
 	#   docker run --rm -it caddy:2 caddy hash-password
 	# then uncomment:
 	# basic_auth {
