@@ -32,17 +32,32 @@ services:
       start_period: 15s
 
   # HTTPS reverse proxy. Opt-in: `docker compose --profile https up -d`.
-  # Requires the hostname in ./Caddyfile to resolve to this machine and
-  # ports 80/443 to be reachable from the internet (Let's Encrypt).
+  # Requires the hostname in ./Caddyfile to resolve to this machine (a private
+  # LAN address is fine) and a DNSimple API token in .env — certificates are
+  # obtained with the ACME DNS-01 challenge, so NOTHING needs to reach this
+  # host from the internet and ports 80/443 must NOT be forwarded on the
+  # router. Built from Dockerfile.caddy because the stock caddy:2 image has no
+  # DNS provider modules.
   caddy:
-    image: caddy:2
+    build:
+      context: .
+      dockerfile: Dockerfile.caddy
+    image: dinner-planner-caddy
     container_name: dinner-planner-caddy
     profiles:
       - https
     restart: unless-stopped
     ports:
+      # LAN-facing. Port 80 only serves the HTTP->HTTPS redirect here; the
+      # DNS-01 challenge does not use it.
       - '80:80'
       - '443:443'
+    environment:
+      # Read from ./.env by compose. Fails fast with a readable message
+      # rather than letting Caddy retry issuance forever against an empty
+      # token. DNSIMPLE_ACCOUNT_ID is only needed for user tokens.
+      DNSIMPLE_API_ACCESS_TOKEN: ${DNSIMPLE_API_ACCESS_TOKEN:?set DNSIMPLE_API_ACCESS_TOKEN in .env for the https profile}
+      DNSIMPLE_ACCOUNT_ID: ${DNSIMPLE_ACCOUNT_ID:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       # Certificates and ACME account live here — must persist across restarts

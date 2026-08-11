@@ -1,0 +1,13 @@
+# Caddy with the DNSimple DNS module compiled in.
+#
+# The stock caddy:2 image has no DNS provider modules, and the ACME DNS-01
+# challenge needs one. DNS-01 is what lets this deployment stay entirely on
+# the LAN: Let's Encrypt validates by reading a TXT record via the DNSimple
+# API, so nothing has to reach the server from the internet.
+FROM caddy:2-builder AS builder
+
+RUN xcaddy build --with github.com/caddy-dns/dnsimple
+
+FROM caddy:2
+
+COPY --from=builder /usr/bin/caddy /usr/bin/caddy
